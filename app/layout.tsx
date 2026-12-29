@@ -1,27 +1,20 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import "./globals.css";
+import "../public/blog/covers.css";
+import "./particles.css";
+
+const title = "Bofan Zhu";
+const description = "Computer Science at UESTC. Research, projects and blog posts on long-horizon agents, agent failure, and robotic manipulation.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://takamatsu-hikaru.github.io"),
-  title: "Bofan Zhu · Researcher & Builder",
-  description: "Bofan Zhu (Hikaru) — student researcher exploring long-horizon agents, agent failure, embodied intelligence, VLA, and robotic manipulation.",
+  title,
+  description,
   icons: { icon: "/hikaru-avatar-2026.jpg", shortcut: "/hikaru-avatar-2026.jpg" },
-  openGraph: {
-    title: "Bofan Zhu · Agents that keep going",
-    description: "Student researcher exploring long-horizon agents and embodied intelligence.",
-    images: [{ url: "/og.png", width: 1734, height: 909, alt: "Bofan Zhu — Agents that keep going" }],
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Bofan Zhu · Agents that keep going",
-    description: "Student researcher exploring long-horizon agents and embodied intelligence.",
-    images: ["/og.png"],
-  },
+  openGraph: { title, description, type: "website", images: [{url: "/hikaru-avatar-2026.jpg", width: 940, height: 940, alt: "Hikaru"}] },
+  twitter: { card: "summary", title, description, images: ["/hikaru-avatar-2026.jpg"] },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" suppressHydrationWarning><body>{children}</body></html>;
 }
-
-

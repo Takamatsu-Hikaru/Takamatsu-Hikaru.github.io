@@ -12,7 +12,7 @@ SuperMimic 是 UC Berkeley 的 Qiayuan Liao 等人发表于 CoRL 2026 的工作�
 
 Humanoid 全身控制希望让同一台机器人稳定地执行走、跑、跳乃至翻滚等多种运动。人类动作提供了丰富的行为样本，机器人还需要根据实际姿态、速度和接触情况调整关节指令。如何把动作数据变成能在真实身体上运行的反馈控制器，是这些工作共同面对的问题。
 
-围绕这一问题，以 SONIC 为代表的 model-free RL（MFRL）已经形成了一条成熟路线：在大规模仿真中采样，用运动跟踪奖励训练策略。[[8]](#ref-8) Model-based RL（MBRL）则尝试学习动作之后身体怎样变化，再利用这个模型优化策略。同一身体执行不同运动时，学到的动力学可以反复用于训练；模型还能够提供动作影响未来的局部梯度。这让 MBRL 在训练效率上很有吸引力，也引出了模型误差、接触与长期求导等困难。
+围绕这一问题，以 SONIC 为代表的 model-free RL（MFRL）已经形成了一条成熟路线：在大规模仿真中采样，用运动跟踪奖励训练策略。[[8]](#ref-8) Model-based RL（MBRL）则尝试学习动作之后身体怎样变化，再利用这个模型优化策略。同一身体执行不同运动时，学到的动力学可以反复用于训练；模型还能够提供动作影响未来的局部梯度。这让 MBRL 在训练效率上很有吸引力，也引出了模型误差、接触与长期求导等困难。[[14]](#ref-14), [[16]](#ref-16)
 
 SuperMimic 沿着这条路线，把共享动力学、短时优化与长期价值估计用于大规模 humanoid 控制。读懂它，也就有机会重新理解 MBRL 为什么自然、为什么难，以及怎样在这个任务上做得好。借一句玩笑话，可谓 *Make MBRL Great Again*。
 
@@ -22,9 +22,9 @@ SuperMimic 原论文图 1。一个共享的可微世界模型用于训练多技�
 
 # 1 两条策略训练路线
 
-在 Humanoid 全身运动控制中，目前主要有两条策略训练路线。Model-free RL（MFRL）通过物理仿真采集轨迹，根据回报更新策略，PPO 是其中最常见的方法。Model-based RL（MBRL）则尝试学习机器人的动力学模型，再利用模型预测运动，并通过动力学反向传播来优化策略。两者解决的是同一个问题：如何将人类运动数据转化为能够在真实机器人上执行的反馈控制器。
+在 Humanoid 全身运动控制中，目前主要有两条策略训练路线。Model-free RL（MFRL）通过物理仿真采集轨迹，根据回报更新策略，PPO 是其中最常见的方法。[[12]](#ref-12)Model-based RL（MBRL）则尝试学习机器人的动力学模型，再利用模型预测运动，并通过动力学反向传播来优化策略。两者解决的是同一个问题：如何将人类运动数据转化为能够在真实机器人上执行的反馈控制器。
 
-这一任务的发展离不开动作数据、物理仿真和真机部署等方面的积累。DeepMimic 较早展示了如何利用运动捕捉数据和强化学习训练模仿策略。[[2]](#ref-2) 后续的 H2O 解决人体动作向机器人重定向与可执行性筛选的问题，ASAP 通过真机数据修正仿真中的动力学差异，Hold My Beer 研究上下肢不同控制目标与频率的协调，BeyondMimic 则进一步改善多种高动态动作的跟踪与部署。[[4]](#ref-4), [[5]](#ref-5), [[6]](#ref-6), [[7]](#ref-7) 与此同时，GPU 并行仿真大幅加快了 PPO 的训练。[[3]](#ref-3) 这些进展逐渐使大规模动作库的学习与真实执行成为可能。
+这一任务的发展离不开动作数据、物理仿真和真机部署等方面的积累。DeepMimic 较早展示了如何利用运动捕捉数据和强化学习训练模仿策略。[[2]](#ref-2) 后续的 H2O[[4]](#ref-4) 解决人体动作向机器人重定向与可执行性筛选的问题，ASAP[[5]](#ref-5) 通过真机数据修正仿真中的动力学差异，Hold My Beer[[6]](#ref-6) 研究上下肢不同控制目标与频率的协调，BeyondMimic[[7]](#ref-7) 则进一步改善多种高动态动作的跟踪与部署。 与此同时，GPU 并行仿真大幅加快了 PPO 的训练。[[3]](#ref-3) 这些进展逐渐使大规模动作库的学习与真实执行成为可能。
 
 SONIC 是这条发展过程中的一个重要转折点。它同时扩大动作数据、网络容量和训练计算，训练出能够覆盖广泛运动的单个通用跟踪器。[[8]](#ref-8) 这说明以 PPO 为代表的 MFRL 已经能够处理大规模 Humanoid Motion Tracking，也使它成为这一任务上非常有竞争力的主流方案。不过，这种规模化依然需要昂贵的训练成本。SuperMimic 所比较的 SONIC 已发布模型使用 128 张 L40 训练 168 小时，约合 2.15 万 GPU-hours。[[1]](#ref-1) 当动作库扩展到数百小时，如何提高策略训练的计算效率，就成了一个值得重新考虑的问题。
 
@@ -71,7 +71,7 @@ $$
 
 ## 2.2 策略梯度与 advantage
 
-有了回报样本，下一步是把它变成参数更新方向。策略梯度从轨迹出现的概率入手：高回报轨迹中的动作应当更容易被选中，低回报轨迹中的动作则相反。利用恒等式 $\nabla p=p\nabla\log p$，将目标求导：
+有了回报样本，下一步是把它变成参数更新方向。策略梯度从轨迹出现的概率入手：高回报轨迹中的动作应当更容易被选中，低回报轨迹中的动作则相反。[[19]](#ref-19)利用恒等式 $\nabla p=p\nabla\log p$，将目标求导：
 
 <a id="eq-scoretrajectory"></a>
 
@@ -101,7 +101,7 @@ $$
 =b(s)\nabla_\theta\int\pi_\theta(a\,\vert\, s)\,da=0.
 $$
 
- 状态价值 $V^\pi(s_t)$ 表示从当前状态出发、按当前策略继续行动时的平均累计回报；减去这个平均值，就能评价选中动作比通常的后续表现好多少。取 $b=V^\pi$，便得到 advantage $A^\pi=Q^\pi-V^\pi$ 及策略梯度
+ 状态价值 $V^\pi(s_t)$ 表示从当前状态出发、按当前策略继续行动时的平均累计回报；减去这个平均值，就能评价选中动作比通常的后续表现好多少。取 $b=V^\pi$，便得到 advantage $A^\pi=Q^\pi-V^\pi$ 及策略梯度[[20]](#ref-20)
 
 <a id="eq-pg"></a>
 
@@ -131,7 +131,7 @@ $$
 =\mathbb{E}_{a\sim\pi_{\mathrm{old}}}[\rho(\theta)A_{\mathrm{old}}(s,a)].
 $$
 
- 单步概率比处理的是同一状态下动作分布的变化；连续控制还要考虑新策略会把机器人带到哪些状态。无限时域下，令 $d^\pi(s)=(1-\gamma)\sum_{t\ge0}\gamma^t P(s_t=s\,\vert\,\pi)$，performance difference identity 给出
+ 单步概率比处理的是同一状态下动作分布的变化；连续控制还要考虑新策略会把机器人带到哪些状态。无限时域下，令 $d^\pi(s)=(1-\gamma)\sum_{t\ge0}\gamma^t P(s_t=s\,\vert\,\pi)$，performance difference identity[[21]](#ref-21) 给出
 
 $$
 J(\theta)-J(\mathrm{old})
@@ -139,7 +139,7 @@ J(\theta)-J(\mathrm{old})
 [A_{\mathrm{old}}(s,a)].
 $$
 
- 以 $d^{\pi_{\mathrm{old}}}$ 近似更新后的状态分布，便得到局部 surrogate。TRPO 在优化这个 surrogate 时，限制新旧策略的平均 KL 距离：
+ 以 $d^{\pi_{\mathrm{old}}}$ 近似更新后的状态分布，便得到局部 surrogate。TRPO[[11]](#ref-11) 在优化这个 surrogate 时，限制新旧策略的平均 KL 距离：
 
 $$
 \begin{aligned}
@@ -149,7 +149,7 @@ $$
 \end{aligned}\tag{2.7}
 $$
 
-更新幅度受到约束时，旧数据对新策略的评价更有用。PPO 将这一更新控制写成便于 minibatch 优化的 clipped objective：
+更新幅度受到约束时，旧数据对新策略的评价更有用。PPO 将这一更新控制写成便于 minibatch 优化的 clipped objective[[12]](#ref-12)：
 
 <a id="eq-ppoclip"></a>
 
@@ -167,7 +167,7 @@ $$
 
 式 (2.6) 把策略更新分为"概率变化方向"与"回报评价"。物理后果通过样本回报进入评价，所以接触切换、终止阈值等环境事件可以直接影响动作概率。随机策略还会采到当前均值之外的动作。若一个有用行为每次出现的概率为 $p$，$N$ 次独立尝试至少观察到一次的概率是 $1-(1-p)^N$。
 
-这条路径也适合利用 GPU 仿真：不同环境可以同时采集轨迹，策略更新从大量回报样本中估计方向；baseline、估计状态价值的网络（critic）和 advantage estimation 则帮助减少统计波动。长期结果通过 advantage 进入更新，策略网络的反传也不需要穿过整段物理过程。
+这条路径也适合利用 GPU 仿真：不同环境可以同时采集轨迹，策略更新从大量回报样本中估计方向；baseline、估计状态价值的网络（critic）和 advantage estimation 则帮助减少统计波动。长期结果通过 advantage 进入更新，策略网络的反传也不需要穿过整段物理过程。[[3]](#ref-3), [[13]](#ref-13)
 
 **总结以上讨论，PPO 的主要性质有以下三点：**
 
@@ -181,7 +181,7 @@ $$
 
 # 3 MBRL
 
-PPO 通过重复尝试，统计哪些动作变化伴随着更高回报。如果能预测身体在动作之后怎样运动，并对这个预测求导，我们就可以沿着动作、状态和奖励之间的关系直接计算改进方向。这是可微 MBRL 提高训练效率的出发点：用模型复用已收集的转移经验，再让一次 rollout 提供局部方向信息。
+PPO 通过重复尝试，统计哪些动作变化伴随着更高回报。如果能预测身体在动作之后怎样运动，并对这个预测求导，我们就可以沿着动作、状态和奖励之间的关系直接计算改进方向。这是可微 MBRL 提高训练效率的出发点：用模型复用已收集的转移经验，再让一次 rollout 提供局部方向信息。[[14]](#ref-14)
 
 ## 3.1 动力学模型与策略优化
 
@@ -209,7 +209,7 @@ $$
 \qquad \hat r_{t+1}=r_\omega(\hat s_t,a_t).\tag{3.1}
 $$
 
-PPO 与模型内策略优化都追求运动的累计回报，当前写出的模型目标计算的是显式窗口内的部分。策略参数通过每一步动作影响后续状态，对这张时间展开的图应用链式法则，就得到 backpropagation through time，即 BPTT。模型的状态预测让 rollout 能继续，局部 Jacobian 则告诉策略怎样改变动作。SVG、SuperTrack 等工作都利用了这类可微路径。[[14]](#ref-14), [[9]](#ref-9)
+PPO 与模型内策略优化都追求运动的累计回报，当前写出的模型目标计算的是显式窗口内的部分。策略参数通过每一步动作影响后续状态，对这张时间展开的图应用链式法则，就得到 backpropagation through time，即 BPTT。[[22]](#ref-22)模型的状态预测让 rollout 能继续，局部 Jacobian 则告诉策略怎样改变动作。SVG、SuperTrack 等工作都利用了这类可微路径。[[14]](#ref-14), [[9]](#ref-9)
 
 ## 3.2 闭环 BPTT
 
@@ -324,7 +324,7 @@ $$
 
  动作先进入速度，再进入位置。只看下一步位置奖励时，这条影响尚未到达评价变量；展开到后续位置后，链式法则就能表达它。位置对时间的二阶动力学，由多步一阶导数组织起来。
 
-Humanoid 中的接触进一步改变作用路径。腾空时，关节内力能改变身体构型与转动分布；质心平移则由外力决定。某个关节动作对当前质心加速度的导数可以为零，却通过落地姿态影响下一次接触和后续回报。评价时域与所选状态变量，决定了当前目标能看到哪一段作用链。
+Humanoid 中的接触进一步改变作用路径。腾空时，关节内力能改变身体构型与转动分布；质心平移则由外力决定。[[23]](#ref-23)某个关节动作对当前质心加速度的导数可以为零，却通过落地姿态影响下一次接触和后续回报。评价时域与所选状态变量，决定了当前目标能看到哪一段作用链。
 
 于是，两条路线把长期后果传回动作的方式变得清楚了：PPO 将后续奖励汇入动作的统计价值，BPTT 将中间状态展开，并沿局部导数逐步传播。可微模型能够提供更细的方向信息；接下来要理解的是，这些方向在模型预测、长期传播和接触边界处会遇到什么困难。
 
@@ -353,7 +353,7 @@ $$
 m^*(x)=\boxed{\color{#4C78B8}{\mathbb{E}[Y\,\vert\, x]}}.\tag{4.2}
 $$
 
-因此，MSE 将输入中尚未确定的信息压缩为条件均值。若同一个输入背后混有左右两种滑动结果，均值可能位于两者中间。将这个中间状态当成实际未来再 rollout，会让下一次接触与奖励在错误位置发生。其根源可写为
+因此，MSE 将输入中尚未确定的信息压缩为条件均值。[[24]](#ref-24)若同一个输入背后混有左右两种滑动结果，均值可能位于两者中间。将这个中间状态当成实际未来再 rollout，会让下一次接触与奖励在错误位置发生。其根源可写为
 
 $$
 r\!\left(\mathbb{E}[Y\,\vert\, x]\right)\ne\mathbb{E}[r(Y)\,\vert\, x].
@@ -378,7 +378,7 @@ $$
 
 这使模型输入的选择成为关键。对于给定完整状态、动作与物理参数的确定性模拟器，转移本身可以是单值映射。把已知摩擦、标定偏移等条件提供给模型，就能减少由隐藏条件混合而来的多种结果。确定这个条件关系之后，模型仍需要通过数据拟合具体的转移数值。
 
-回到上一章的 BPTT 公式，策略更新还要使用 $f_s$ 和 $f_a$。监督损失评价预测值与真实值的距离，这些 Jacobian 评价的却是邻近状态和动作怎样改变预测。两者可以有很大差异。考虑
+回到上一章的 BPTT 公式，策略更新还要使用 $f_s$ 和 $f_a$。监督损失评价预测值与真实值的距离，这些 Jacobian 评价的却是邻近状态和动作怎样改变预测。两者可以有很大差异。[[25]](#ref-25)考虑
 
 $$
 f(x)=x,\qquad \hat f_\epsilon(x)=x+\epsilon\sin(x/\epsilon^2).
@@ -407,7 +407,7 @@ $$
 +\underbrace{\|F_{\mathrm{sim}}-F_{\mathrm{real}}\|}_{\text{仿真与真实动力学的差距}}.\tag{4.4}
 $$
 
-监督拟合直接处理第一项；参数辨识和真实交互数据用于修正仿真动力学，随机化训练则让策略适应一族物理条件。前面介绍的 ASAP 就在处理后一层差距。对可微 MBRL 来说，模型内优化和真机部署由这两层近似连接起来。
+监督拟合直接处理第一项；参数辨识和真实交互数据用于修正仿真动力学，随机化训练则让策略适应一族物理条件。[[26]](#ref-26)前面介绍的 ASAP[[5]](#ref-5) 就在处理后一层差距。对可微 MBRL 来说，模型内优化和真机部署由这两层近似连接起来。
 
 ## 4.2 长程 Jacobian 与梯度传播
 
@@ -418,11 +418,11 @@ $$
 \le\left(\prod_{t=1}^{T-1}\|F_t\|\right)\|f_{a,0}\|.
 $$
 
- 沿某个方向反复收缩时，远期信号到达早期动作后会很弱；反复拉伸时，轨迹与导数误差也会被放大。多维系统还会持续改变敏感方向。接触使这些局部映射随状态快速变化，长展开因此同时增加计算、模型误差累积和梯度不稳定的负担。
+ 沿某个方向反复收缩时，远期信号到达早期动作后会很弱；反复拉伸时，轨迹与导数误差也会被放大。[[27]](#ref-27)多维系统还会持续改变敏感方向。接触使这些局部映射随状态快速变化，长展开因此同时增加计算、模型误差累积和梯度不稳定的负担。
 
 以起跳与落地为例，起跳动作对最终成败可以有很大的因果影响。梯度计算需要在当前轨迹附近，逐步追踪这一影响怎样穿过速度、姿态、接触和后续反馈。若某一段把相关方向强烈压缩，落地的奖励就难以通过数十次局部乘积形成稳定的起跳更新；若接触处剧烈放大，更新方向又可能对微小变化异常敏感。
 
-短展开减轻了这条链的负担，同时提出一个新的价值估计问题：窗口结束之后，当前状态还意味着多少未来收益？SHAC 用终端 critic 来回答这一问题：
+短展开减轻了这条链的负担，同时提出一个新的价值估计问题：窗口结束之后，当前状态还意味着多少未来收益？SHAC 用终端 critic 来回答这一问题[[15]](#ref-15)：
 
 <a id="eq-shortcritic"></a>
 
@@ -497,7 +497,7 @@ $$
 
 连续而陡峭的接触过渡呈现另一种采样困难。设 $R_\delta(a)=h((a-b)/\delta)$，则 $R_\delta'(a)=\delta^{-1}h'((a-b)/\delta)$。过渡区变窄时，落入其中的样本更少，区间内的导数却更大。有限 batch 可能长期只看到平坦区，偶尔才遇到承载大量期望的大梯度。Suh 将这类有限样本典型估计失真与 stiffness 联系起来；AHAC 则自适应调整展开时域，减少梯度穿越陡峭接触段的负担。[[16]](#ref-16), [[17]](#ref-17)
 
-长期连乘与接触边界，对应了前作中的两条改进思路。SHAC 用终端价值表示远期回报，缩短动力学传播链；Suh 等人则根据估计质量混合路径梯度与 score 梯度，形式为 $g_\alpha=\alpha g_{\mathrm{path}}+(1-\alpha)g_{\mathrm{score}}$，改变梯度信息的来源。后面读到 SuperMimic 的短时 actor–critic 时，就能看到它怎样使用前一种思路。
+长期连乘与接触边界，对应了前作中的两条改进思路。SHAC 用终端价值表示远期回报，缩短动力学传播链[[15]](#ref-15)；Suh 等人则根据估计质量混合路径梯度与 score 梯度，形式为 $g_\alpha=\alpha g_{\mathrm{path}}+(1-\alpha)g_{\mathrm{score}}$，改变梯度信息的来源。[[16]](#ref-16)后面读到 SuperMimic 的短时 actor–critic 时，就能看到它怎样使用前一种思路。
 
 ## 4.4 数据覆盖与探索
 
@@ -510,11 +510,11 @@ $$
 =\mathbb{E}_{(s,a,s')\sim\mathcal B}\big[\ell(f_\omega(s,a),s')\big].\tag{4.10}
 $$
 
-replay buffer $\mathcal B$ 决定模型见过哪些转移。若站立与正常行走样本丰富，而单脚滑动、失衡落地和迈步恢复很少，模型在后面这些区域就缺少监督。策略在模型内优化后，又会改变下一轮采集分布。模型与策略通过这个循环共同塑造可学习的行为范围。
+replay buffer $\mathcal B$ 决定模型见过哪些转移。若站立与正常行走样本丰富，而单脚滑动、失衡落地和迈步恢复很少，模型在后面这些区域就缺少监督。策略在模型内优化后，又会改变下一轮采集分布。模型与策略通过这个循环共同塑造可学习的行为范围。[[28]](#ref-28)
 
 模型内的局部优化则决定策略怎样从当前行为走向更好的行为。局部梯度描述的是当前轨迹附近的变化。迈出一大步能够恢复平衡，但当前动作附近的微调可能暂时增加能耗或跟踪误差，局部更新就难以到达这条新路径。SuperDyno 的讨论中仍将防跌倒 stepping 的发现列为困难。[[10]](#ref-10) 模型准确性、行为覆盖与局部优化在这里相互影响。
 
-因此，数据采集也是 model-based 训练的一部分。随机动作扩大模型见过的动作邻域，参考状态重置让训练覆盖运动的不同阶段，困难片段采样增加薄弱区间的练习；critic 则把后续结果反馈给当前状态。到这里，SuperMimic 需要处理的训练环节已经逐一出现：持续补充转移、拟合可用的短时模型、用价值函数连接长期后果，再把策略带回模拟器检验和采集。
+因此，数据采集也是 model-based 训练的一部分。随机动作扩大模型见过的动作邻域，参考状态重置让训练覆盖运动的不同阶段，困难片段采样增加薄弱区间的练习[[1]](#ref-1)；critic 则把后续结果反馈给当前状态。到这里，SuperMimic 需要处理的训练环节已经逐一出现：持续补充转移、拟合可用的短时模型、用价值函数连接长期后果，再把策略带回模拟器检验和采集。
 
 **总结以上讨论，可微 MBRL 的主要性质有以下三点：**
 
@@ -536,13 +536,13 @@ $$
 a_t=\pi_\theta(o_t,g_t).
 $$
 
- actor 决定下一轮会访问哪些状态，模型学习这些状态中的动作后果，critic 估计继续控制的长期回报。三者通过图 5 中的数据循环连接起来。[[1]](#ref-1)（§3）
+ actor 决定下一轮会访问哪些状态，模型学习这些状态中的动作后果，critic 估计继续控制的长期回报。三者通过图 5 中的数据循环连接起来。[[1]](#ref-1)（§3.1, Fig. 2）
 
 ![配图](images/training_loop.png)
 
-**图 5**SuperMimic 的交替训练。模型拟合沿日志动作展开，策略改进沿当前 actor 的新动作展开；两者从 replay 中获得真实模拟器状态。实线承载数据，虚线表示参数更新：模型拟合更新 $\omega$，actor 通过冻结的世界模型和终点价值更新 $\theta$，critic 用 TD($\lambda$) 标签拟合 $\psi$。
+**图 5**SuperMimic 的交替训练。模型拟合沿日志动作展开，策略改进沿当前 actor 的新动作展开；两者从 replay 中获得真实模拟器状态。实线承载数据，虚线表示参数更新：模型拟合更新 $\omega$，actor 通过冻结的世界模型和终点价值更新 $\theta$，critic 用 TD($\lambda$) 标签拟合 $\psi$。[[1]](#ref-1)
 
-每轮先让当前 actor 在物理模拟器中采集转移。执行动作可加入噪声 $a_t^{\mathrm{exec}}=a_t+\epsilon_t$，replay buffer 记录实际执行的 $a_t^{\mathrm{exec}}$ 及其后果，供模型拟合使用。随后，从记录状态启动 imagined rollout，让当前 actor 在模型中产生新动作、得到奖励，再通过冻结的模型优化 actor，并拟合 critic。更新后的策略返回模拟器，补充它现在会遇到的状态与动作。
+每轮先让当前 actor 在物理模拟器中采集转移。执行动作可加入噪声 $a_t^{\mathrm{exec}}=a_t+\epsilon_t$，replay buffer 记录实际执行的 $a_t^{\mathrm{exec}}$ 及其后果，供模型拟合使用。随后，从记录状态启动 imagined rollout，让当前 actor 在模型中产生新动作、得到奖励，再通过冻结的模型优化 actor，并拟合 critic。更新后的策略返回模拟器，补充它现在会遇到的状态与动作。[[1]](#ref-1)（App. D.1）
 
 replay 同时保留较早的经验。给定状态、执行动作与物理条件后，历史策略和当前策略遵循同一转移规律，因而旧数据仍可用于动力学监督；新的数据则把模型拟合带到策略正在扩展的区域。这一 Dyna 风格的交替过程，将模型的数据覆盖与策略改进放在了同一条反馈链中。[[18]](#ref-18)
 
@@ -557,7 +557,7 @@ $$
 \hat d_t&=d_\omega(\hat s_t,g_t).\end{aligned}
 $$
 
-其中 $\xi$ 是每个 episode 的物理上下文，包含摩擦、关节标定偏移和躯干质心偏移。同样的姿态与动作在不同摩擦下会产生不同后果；将已知的 $\xi$ 输入模型，就能按条件拟合这些转移。能够从状态解析计算的 head 直接计算，其余 head 学习预测。
+其中 $\xi$ 是每个 episode 的物理上下文，包含摩擦、关节标定偏移和躯干质心偏移。同样的姿态与动作在不同摩擦下会产生不同后果；将已知的 $\xi$ 输入模型，就能按条件拟合这些转移。能够从状态解析计算的 head 直接计算，其余 head 学习预测。[[1]](#ref-1)（§3.2）
 
 设 replay 窗口为 $(s_0,a_0,s_1,\ldots,a_7,s_8)$。模型从 $\hat s_0=s_0$ 开始，后续状态全部由自身预测：
 
@@ -579,7 +579,7 @@ $$
 \end{aligned}\tag{5.1}
 $$
 
-解析 head 对应的损失项省去。连续状态、奖励和无噪观测用数值回归，终止标签用二元交叉熵。这里的 $k=8$ 规定模型接受监督的日志窗口；后面的 $H=32$ 则规定 actor 使用模型获取梯度的长度。前者让训练暴露多步预测偏差，后者决定一次策略更新要穿过多长的动力学链。
+解析 head 对应的损失项省去。连续状态、奖励和无噪观测用数值回归，终止标签用二元交叉熵。这里的 $k=8$ 规定模型接受监督的日志窗口；后面的 $H=32$ 则规定 actor 使用模型获取梯度的长度。前者让训练暴露多步预测偏差，后者决定一次策略更新要穿过多长的动力学链。[[1]](#ref-1)（§3.2, Eq. 1）
 
 传感器噪声承担另一项工作：让 actor 习惯实际反馈中的扰动。模拟器中已知其采样方式，因而可以把它从动力学拟合中分开：
 
@@ -590,11 +590,11 @@ o_t=\bar o_t+\eta_t,\qquad
 \hat o_t=\hat{\bar o}_t+\eta_t.\tag{5.2}
 $$
 
-模型先预测无噪观测，再在外部采样传感噪声送给 actor。这样，物理变化通过 $\xi$ 进入转移条件，传感变化通过 $\eta_t$ 进入控制器输入。模型集中拟合给定条件下的身体转移，actor 则学习根据带噪反馈持续控制。
+模型先预测无噪观测，再在外部采样传感噪声送给 actor。这样，物理变化通过 $\xi$ 进入转移条件，传感变化通过 $\eta_t$ 进入控制器输入。模型集中拟合给定条件下的身体转移，actor 则学习根据带噪反馈持续控制。[[1]](#ref-1)（§3.3）
 
 ## 5.3 短时展开与终点价值
 
-有了多步模型，策略优化仍要面对长程 Jacobian 的连乘。SuperMimic 在每次更新中只显式展开一段短轨迹，并由终端 critic 接续未来回报。展开从 replay 状态和对应 $\xi$ 出发，每一步接收加入噪声后的预测观测。模型参数 $\omega$ 在本轮 actor 更新中固定，状态与动作 Jacobian 继续参与反向传播。
+有了多步模型，策略优化仍要面对长程 Jacobian 的连乘。SuperMimic 在每次更新中只显式展开一段短轨迹，并由终端 critic 接续未来回报。展开从 replay 状态和对应 $\xi$ 出发，每一步接收加入噪声后的预测观测。模型参数 $\omega$ 在本轮 actor 更新中固定，状态与动作 Jacobian 继续参与反向传播。[[15]](#ref-15), [[1]](#ref-1)
 
 短窗口还可能穿过失败边界。先用累计生存权重表达终止后的奖励关闭。模拟器日志中的 $d_j\in\{0,1\}$，累计生存权重定义为
 
@@ -617,7 +617,7 @@ $$
 \end{aligned}\tag{5.4}
 $$
 
-默认 $H=32$，控制频率为 $50$ Hz，对应 $0.64$ 秒。蓝色项通过窗口内的动力学计算奖励，紫色项由 $V_\psi$ 预测窗口之后的累计回报。actor 因而能通过终点价值学习更远的后果，同时将显式动力学反传控制在三十二步内；生存权重则使两部分都计入终止风险。
+默认 $H=32$，控制频率为 $50$ Hz，对应 $0.64$ 秒。蓝色项通过窗口内的动力学计算奖励，紫色项由 $V_\psi$ 预测窗口之后的累计回报。actor 因而能通过终点价值学习更远的后果，同时将显式动力学反传控制在三十二步内；生存权重则使两部分都计入终止风险。[[1]](#ref-1)（§3.3, Eq. 2）
 
 ![配图](images/short_horizon_critic.png)
 
@@ -627,7 +627,7 @@ $$
 
 ## 5.4 终止风险与生存权重
 
-前章的阈值例子显示，对硬阈值逐样本做普通求导，会遗漏概率质量跨越边界的贡献。在 SuperMimic 的 imagined objective 中，连续终止头让"还能获得多少未来回报"随预测终止概率改变。令窗口内递推回报为
+前章的阈值例子显示，对硬阈值逐样本做普通求导，会遗漏概率质量跨越边界的贡献。在 SuperMimic 的 imagined objective 中，连续终止头[[1]](#ref-1)让"还能获得多少未来回报"随预测终止概率改变。令窗口内递推回报为
 
 $$
 U_H=V_\psi(\hat s_H,g_H,\xi),\qquad
@@ -651,7 +651,7 @@ $$
 
 ## 5.5 Critic 与多步回报
 
-终点价值怎样学到落地与恢复的收益，取决于它接受的训练标签。SuperMimic 从 imagined transitions 中向后计算多步 return，把窗口内的奖励与更远的价值估计结合起来。记 $V_t=V_\psi(\hat s_t,g_t,\xi)$、$m_{t+1}=1-\hat d_{t+1}$，论文使用 $\lambda$-return：
+终点价值怎样学到落地与恢复的收益，取决于它接受的训练标签。SuperMimic 从 imagined transitions 中向后计算多步 return[[29]](#ref-29)，把窗口内的奖励与更远的价值估计结合起来。记 $V_t=V_\psi(\hat s_t,g_t,\xi)$、$m_{t+1}=1-\hat d_{t+1}$，论文使用 $\lambda$-return：
 
 <a id="eq-lambdareturn"></a>
 
@@ -661,9 +661,9 @@ $$
 \quad \hat R_H=V_H.\tag{5.6}
 $$
 
-取 $\lambda=0$ 时，下一状态价值直接构成一步 bootstrap；取 $\lambda=1$ 时，奖励沿窗口累积到末端，再用 $V_H$ 接续。中间取值将不同长度的标签混合起来。默认 $\gamma=0.99,\lambda=0.95$。
+取 $\lambda=0$ 时，下一状态价值直接构成一步 bootstrap；取 $\lambda=1$ 时，奖励沿窗口累积到末端，再用 $V_H$ 接续。中间取值将不同长度的标签混合起来。默认 $\gamma=0.99,\lambda=0.95$。[[1]](#ref-1)（§3.3, Eq. 3）
 
-这组多步 return 还与 PPO 常用的广义优势估计（GAE）相连。令 $\delta_t=\hat r_{t+1}+\gamma m_{t+1}V_{t+1}-V_t$，则
+这组多步 return 还与 PPO 常用的广义优势估计（GAE）[[13]](#ref-13)相连。令 $\delta_t=\hat r_{t+1}+\gamma m_{t+1}V_{t+1}-V_t$，则
 
 $$
 \hat R_t-V_t=\delta_t+\gamma\lambda m_{t+1}(\hat R_{t+1}-V_{t+1}).
@@ -696,13 +696,13 @@ $$
 q_{\mathrm{hard}}(b)\propto\exp\left(-25\frac{G_b}{G_{\max}}\right).
 $$
 
- reset 由 $50\%$ 均匀采样、$40\%$ 当前困难分布和 $10\%$ 历史困难分布混合。若一段翻转已经能起跳，却经常在落地前失败，较低的局部回报会增加这一时段的练习机会；均匀项维持整库覆盖，历史项保留对曾经困难片段的练习。模型 imagination 再从 replay 抽取起点，把这些模拟器实际访问过的状态用于短窗口优化。
+ reset 由 $50\%$ 均匀采样、$40\%$ 当前困难分布和 $10\%$ 历史困难分布混合。若一段翻转已经能起跳，却经常在落地前失败，较低的局部回报会增加这一时段的练习机会；均匀项维持整库覆盖，历史项保留对曾经困难片段的练习。模型 imagination 再从 replay 抽取起点，把这些模拟器实际访问过的状态用于短窗口优化。[[1]](#ref-1)（App. D.1）
 
-时间轴采样增加不同阶段的覆盖，采集期动作噪声则增加同一状态附近的动作覆盖，默认 $\epsilon_t\sim\mathcal N(0,0.1^2I)$。这些实际执行的带噪动作进入模型监督，actor 则沿当前确定性策略的想象轨迹反传。
+时间轴采样增加不同阶段的覆盖，采集期动作噪声则增加同一状态附近的动作覆盖，默认 $\epsilon_t\sim\mathcal N(0,0.1^2I)$。这些实际执行的带噪动作进入模型监督，actor 则沿当前确定性策略的想象轨迹反传。[[1]](#ref-1)（Table A.5）
 
-这套数据与模型循环还需要接到真机可获得的输入。模型和 critic 在训练时可使用完整状态与 $\xi$，actor 使用最近十帧本体感知和未来十帧参考。物理随机化覆盖摩擦、关节偏移与质心偏移；传感噪声覆盖关节位置、速度、IMU 角速度和投影重力。前者让策略面对不同身体与接触参数，后者让策略适应反馈扰动；训练中可读取的特权信息留在模型与 critic 一侧。
+这套数据与模型循环还需要接到真机可获得的输入。模型和 critic 在训练时可使用完整状态与 $\xi$，actor 使用最近十帧本体感知和未来十帧参考。物理随机化覆盖摩擦、关节偏移与质心偏移；传感噪声覆盖关节位置、速度、IMU 角速度和投影重力。前者让策略面对不同身体与接触参数，后者让策略适应反馈扰动；训练中可读取的特权信息留在模型与 critic 一侧。[[1]](#ref-1)（App. A, C）
 
-策略输出转换为关节设定值 $q^{\mathrm{sp}}=\alpha a+q^0$，再由低层 PD 执行。真机控制路径运行 actor 与关节控制器，world model 和 critic 承担训练计算。论文使用平地模拟环境，并去掉了训练期突发 root-velocity pushes：这类未作为输入记录的状态跳变会干扰确定性转移拟合。推扰恢复随后在独立测试中评价。
+策略输出转换为关节设定值 $q^{\mathrm{sp}}=\alpha a+q^0$，再由低层 PD 执行。真机控制路径运行 actor 与关节控制器，world model 和 critic 承担训练计算。论文使用平地模拟环境，并去掉了训练期突发 root-velocity pushes：这类未作为输入记录的状态跳变会干扰确定性转移拟合。推扰恢复随后在独立测试中评价。[[1]](#ref-1)（App. A）
 
 至此，前章的几条困难都有了具体的处理位置：replay 循环与多步拟合追踪模型误差，短展开与 critic 缩短动力学梯度链，连续生存权重表达终止风险，参考、重置与动作噪声改变数据覆盖。下一步需要看实验：这些设计是否减少了训练计算，critic 是否改变了窗口之外的行为，以及同一个模型在动作库扩大后是否仍然有用。
 
@@ -710,23 +710,23 @@ $$
 
 ## 6.1 训练效率与动作规模
 
-在大动作库上，SuperMimic 使用 $264.56$ 小时公共动作数据，在单张 H100 上运行完整训练循环三小时后，normalized return 超过 SONIC 已发布的 checkpoint。SONIC 报告的训练配置是 $611$ 小时数据、$128$ 张 L40、$168$ 小时；论文的千倍 GPU-hours 结论对应这组系统比较。两张 H100 训练 $9.8$ 小时后，SuperMimic 在统一终止条件下评价的 $129{,}514$ 条训练动作中达到零失败。[[1]](#ref-1)（§4.1, App. F） 这里的 normalized return 将未折扣奖励和按完整参考片段的最大奖励和归一化，提前终止会降低分数。
+在大动作库上，SuperMimic 使用 $264.56$ 小时 BONES-SEED[[30]](#ref-30) 公共动作数据，在单张 H100 上运行完整训练循环三小时后，normalized return 超过 SONIC 已发布的 checkpoint。SONIC 报告的训练配置是 $611$ 小时数据、$128$ 张 L40、$168$ 小时；论文的千倍 GPU-hours 结论对应这组系统比较。两张 H100 训练 $9.8$ 小时后，SuperMimic 在统一终止条件下评价的 $129{,}514$ 条训练动作中达到零失败。[[1]](#ref-1)（§4.1, App. E, F） 这里的 normalized return 将未折扣奖励和按完整参考片段的最大奖励和归一化，提前终止会降低分数。
 
-同一 H100 上，模型在实际使用的 $2\mathrm{k}$–$16\mathrm{k}$ 并行规模内，rollout 吞吐比 MuJoCo Warp 高十倍以上。在相同 learned world model 内，analytic update 用约 $1/64$ 的 imagined steps 达到 PPO-WM 的最佳训练回报，见图 7。动作库从 $1$ 小时扩展到约 $264$ 小时后，归一化的八步状态预测误差仍保持在 $0.007$–$0.011$ 区间。[[1]](#ref-1)（§4.2, Fig. 3）
+同一 H100 上，模型在实际使用的 $2\mathrm{k}$–$16\mathrm{k}$ 并行规模内，rollout 吞吐比 MuJoCo Warp[[31]](#ref-31) 高十倍以上。在相同 learned world model 内，analytic update 用约 $1/64$ 的 imagined steps 达到 PPO-WM 的最佳训练回报，见图 7。动作库从 $1$ 小时扩展到约 $264$ 小时后，归一化的八步状态预测误差仍保持在 $0.007$–$0.011$ 区间。[[1]](#ref-1)（§4.2, Figs. 3, 5）
 
 ![配图](images/paper_efficiency.png)
 
-**图 7**原论文图 5。左：H100 上模型与模拟器的前向吞吐。右：walk/run/sprint 的模型内训练，比较 analytic update 与不同 batch 的 PPO-WM。
+**图 7**原论文图 5[[1]](#ref-1)。左：H100 上模型与模拟器的前向吞吐。右：walk/run/sprint 的模型内训练，比较 analytic update 与不同 batch 的 PPO-WM。
 
 ## 6.2 时域消融与推扰恢复
 
-图 8 给出了相同任务设置下的 PPO-Sim 对照与时域消融。SuperMimic 约 $1.2$ 小时达到 $0.82$ evaluation return，PPO-Sim 在十八小时预算内未达到该值。$H=16$ 时，无 critic 的版本达不到目标回报；加入 critic 后，能达到无 critic、$H=32$ 的水平。默认 $H=32$ 配合 critic 最快达到目标，继续加长窗口反而使训练变慢。[[1]](#ref-1)（§4.3）
+图 8 给出了相同任务设置下的 PPO-Sim 对照与时域消融。SuperMimic 约 $1.2$ 小时达到 $0.82$ evaluation return，PPO-Sim 在十八小时预算内未达到该值。$H=16$ 时，无 critic 的版本达不到目标回报；加入 critic 后，能达到无 critic、$H=32$ 的水平。默认 $H=32$ 配合 critic 最快达到目标，继续加长窗口反而使训练变慢。[[1]](#ref-1)（§§4.1, 4.3, Fig. 4）
 
 两种策略达到相近的正常跟踪回报后，论文对静态 T-pose 施加 $0.5$–$4$ m/s 的速度扰动。有 critic 的策略在 $0.5$–$2.4$ 秒内稳定；无 critic 的策略在 $0.5$ m/s 扰动后持续踉跄，在 $4$ m/s 时跌倒。[[1]](#ref-1)（§4.3）
 
 ![配图](images/paper_critic.png)
 
-**图 8**原论文图 4。左：LAFAN1 的相同动作、观测、奖励、随机化与网络规模下的 PPO-Sim 对照。右：critic 与展开长度消融，叉号表示未达到目标。
+**图 8**原论文图 4[[1]](#ref-1)。左：LAFAN1[[32]](#ref-32) 的相同动作、观测、奖励、随机化与网络规模下的 PPO-Sim 对照。右：critic 与展开长度消融，叉号表示未达到目标。
 
 ## 6.3 G1 实机控制
 
@@ -734,15 +734,15 @@ $$
 
 ![配图](images/paper_hardware.png)
 
-**图 9**原论文图 6 的完整动作序列。自上而下为跳步、侧滚、$90^\circ$ 翻转和原地 $360^\circ$ 翻转。
+**图 9**原论文图 6[[1]](#ref-1) 的完整动作序列。自上而下为跳步、侧滚、$90^\circ$ 翻转和原地 $360^\circ$ 翻转。
 
 # 7 复现
 
-本轮采用第三方实现 Uni-SuperMimic，在单张 H100 80GB 上训练 G1 仿真跟踪策略，动作库为 LAFAN1 的 $40$ 条运动，参考时长约 $2.45$ 小时。使用 $4096$ 个并行环境训练 $12000$ 轮，总用时约 **4 小时 19 分钟**。训练后对参考库逐条从第 $0$ 帧开始、关闭观测与动作噪声进行完整评测，**40/40 条动作全部完成**，平均归一化整段回报为 **0.833**。
+本轮采用第三方实现 Uni-SuperMimic[[33]](#ref-33)，在单张 H100 80GB 上训练 G1 仿真跟踪策略，动作库为 LAFAN1[[32]](#ref-32), [[34]](#ref-34) 的 $40$ 条运动，参考时长约 $2.45$ 小时。使用 $4096$ 个并行环境训练 $12000$ 轮，总用时约 **4 小时 19 分钟**。训练后对参考库逐条从第 $0$ 帧开始、关闭观测与动作噪声进行完整评测，**40/40 条动作全部完成**，平均归一化整段回报为 **0.833**。
 
 ![配图](images/reproduction_sequences.png)
 
-**图 10**本轮策略在 MuJoCo 中的动作回放。每行八帧，自上而下为奔跑、行走、倒地起身和打拳；灰色实体为策略执行，蓝色半透明为参考动作。
+**图 10**本轮策略在 MuJoCo[[35]](#ref-35) 中的动作回放。每行八帧，自上而下为奔跑、行走、倒地起身和打拳；灰色实体为策略执行，蓝色半透明为参考动作。
 
 ![配图](images/reproduction_curves.png)
 
@@ -752,7 +752,7 @@ $$
 
 SuperMimic 把动作条件化的身体动力学学得相当好，并将它反复用于控制器训练。这里的 world 主要是同一 humanoid 身体在平地上的姿态、速度与接触变化；增加运动，主要扩大这套动力学的访问范围。[[1]](#ref-1)（§6, App. E）
 
-当 World Action Model（WAM）走向物体操作，动作后果还会随对象和场景改变：拉抽屉要考虑导轨，拿杯子要考虑支撑与倾倒，视觉又可能遮住接触状态。我们期待看到，WAM 在物体、约束和场景都更复杂时，怎样学到可复用的动作后果，并真正用这些预测改善控制。
+当 World Action Model（WAM）走向物体操作[[36]](#ref-36)，动作后果还会随对象和场景改变：拉抽屉要考虑导轨，拿杯子要考虑支撑与倾倒，视觉又可能遮住接触状态。我们期待看到，WAM 在物体、约束和场景都更复杂时，怎样学到可复用的动作后果，并真正用这些预测改善控制。
 
 # A 符号与训练接口
 
@@ -783,7 +783,7 @@ SuperMimic 把动作条件化的身体动力学学得相当好，并将它反复
 | actor 梯度处理 | 全局 norm 裁剪至 $1.0$，再逐元素裁剪至 $[-0.1,0.1]$ |
 | 采集动作噪声 | $\mathcal N(0,0.1^2I)$ |
 
-**表 2**对应原论文 Appendix A 与 D。actor 的梯度裁剪作用于 BPTT 导数；PPO clip 作用于式 (2.8) 的概率比收益。
+**表 2**对应原论文 Appendix A、C 与 D[[1]](#ref-1)。actor 的梯度裁剪作用于 BPTT 导数；PPO clip 作用于式 (2.8) 的概率比收益。[[12]](#ref-12)
 
 | 类别              | 变量              | 均匀采样范围                    |
 |:------------------|:------------------|:--------------------------------|
@@ -794,7 +794,7 @@ SuperMimic 把动作条件化的身体动力学学得相当好，并将它反复
 |                   | IMU 角速度        | $\pm0.2$ rad/s                  |
 |                   | 投影重力          | 每维 $\pm0.05$                  |
 
-**表 3**模型条件与 actor 输入扰动的具体取值。物理上下文逐 episode 采样；观测噪声在 world model 外加入。
+**表 3**模型条件与 actor 输入扰动的具体取值。物理上下文逐 episode 采样；观测噪声在 world model 外加入。[[1]](#ref-1)（Tables A.1, A.3）
 
 # 参考文献
 
@@ -869,3 +869,75 @@ SuperMimic 把动作条件化的身体动力学学得相当好，并将它反复
 <a id="ref-18"></a>
 
 **[18]** Richard S. Sutton. [Dyna, an Integrated Architecture for Learning, Planning, and Reacting](https://doi.org/10.1145/122344.122377). SIGART Bulletin 2(4):160–163, 1991.
+
+<a id="ref-19"></a>
+
+**[19]** Ronald J. Williams. [Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning](https://doi.org/10.1007/BF00992696). Machine Learning 8, 1992.
+
+<a id="ref-20"></a>
+
+**[20]** Richard S. Sutton, David A. McAllester, Satinder P. Singh, Yishay Mansour. [Policy Gradient Methods for Reinforcement Learning with Function Approximation](https://proceedings.neurips.cc/paper/1999/hash/464d828b85b0bed98e80ade0a5c43b0f-Abstract.html). NeurIPS 12, 1999.
+
+<a id="ref-21"></a>
+
+**[21]** Sham Kakade, John Langford. [Approximately Optimal Approximate Reinforcement Learning](https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/KakadeLangford-icml2002.pdf). ICML, 2002.
+
+<a id="ref-22"></a>
+
+**[22]** Paul J. Werbos. [Backpropagation Through Time: What It Does and How to Do It](https://doi.org/10.1109/5.58337). Proceedings of the IEEE 78(10), 1990.
+
+<a id="ref-23"></a>
+
+**[23]** Russ Tedrake. [Underactuated Robotics: Highly-articulated Legged Robots](https://underactuated.mit.edu/humanoids.html). MIT, Ch. 5, Centroidal Dynamics.
+
+<a id="ref-24"></a>
+
+**[24]** Christopher M. Bishop. [Pattern Recognition and Machine Learning](https://www.microsoft.com/en-us/research/wp-content/uploads/2006/01/Bishop-Pattern-Recognition-and-Machine-Learning-2006.pdf). Springer, 2006, §§1.5.5, 3.1.1.
+
+<a id="ref-25"></a>
+
+**[25]** Wojciech M. Czarnecki, Simon Osindero, Max Jaderberg, Grzegorz Świrszcz, Razvan Pascanu. [Sobolev Training for Neural Networks](https://arxiv.org/abs/1706.04859). NeurIPS, 2017.
+
+<a id="ref-26"></a>
+
+**[26]** Xue Bin Peng, Marcin Andrychowicz, Wojciech Zaremba, Pieter Abbeel. [Sim-to-Real Transfer of Robotic Control with Dynamics Randomization](https://arxiv.org/abs/1710.06537). ICRA, 2018.
+
+<a id="ref-27"></a>
+
+**[27]** Razvan Pascanu, Tomas Mikolov, Yoshua Bengio. [On the Difficulty of Training Recurrent Neural Networks](https://proceedings.mlr.press/v28/pascanu13.html). ICML, 2013.
+
+<a id="ref-28"></a>
+
+**[28]** Michael Janner, Justin Fu, Marvin Zhang, Sergey Levine. [When to Trust Your Model: Model-Based Policy Optimization](https://arxiv.org/abs/1906.08253). NeurIPS, 2019.
+
+<a id="ref-29"></a>
+
+**[29]** Richard S. Sutton. [Learning to Predict by the Methods of Temporal Differences](https://doi.org/10.1007/BF00115009). Machine Learning 3, 1988.
+
+<a id="ref-30"></a>
+
+**[30]** BONES Studio. [BONES-SEED: Skeletal Everyday Embodiment Dataset](https://huggingface.co/datasets/bones-studio/seed). Dataset, 2026.
+
+<a id="ref-31"></a>
+
+**[31]** Google DeepMind and NVIDIA. [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp). GPU simulation software.
+
+<a id="ref-32"></a>
+
+**[32]** Félix G. Harvey, Mike Yurick, Derek Nowrouzezahrai, Christopher Pal. [Robust Motion In-betweening](https://doi.org/10.1145/3386569.3392480). ACM TOG 39(4), 2020. [LAFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset).
+
+<a id="ref-33"></a>
+
+**[33]** Motphys. [Uni-SuperMimic](https://github.com/Motphys/Uni-SuperMimic). Independent implementation on UniLab for the Unitree G1.
+
+<a id="ref-34"></a>
+
+**[34]** lvhaidong. [LAFAN1 Retargeting Dataset](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset). G1 motion files.
+
+<a id="ref-35"></a>
+
+**[35]** Emanuel Todorov, Tom Erez, Yuval Tassa. [MuJoCo: A Physics Engine for Model-Based Control](https://doi.org/10.1109/IROS.2012.6386109). IROS, 2012.
+
+<a id="ref-36"></a>
+
+**[36]** Seonghyeon Ye, Yunhao Ge, Kaiyuan Zheng, et al. [World Action Models are Zero-shot Policies](https://arxiv.org/abs/2602.15922). DreamZero, arXiv:2602.15922, 2026.

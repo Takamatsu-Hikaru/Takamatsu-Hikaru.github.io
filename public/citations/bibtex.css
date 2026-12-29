@@ -1,0 +1,51 @@
+#bibtex {
+  scroll-margin-top: 104px;
+  margin-top: clamp(3rem, 7vw, 5rem);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 32%, transparent);
+  color: var(--ink);
+  letter-spacing: normal;
+}
+.bibtex-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 clamp(12px, 2.6vw, 22px);
+  padding-block: 10px;
+}
+#bibtex strong {
+  margin-right: auto;
+  font: 500 23px/1.3 Georgia, serif;
+  letter-spacing: -.035em;
+}
+#bibtex .bibtex-tools :is(a,button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 500 14px/1.4 Arial, "Microsoft YaHei", sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+#bibtex .bibtex-tools button[hidden] { display: none; }
+#bibtex .bibtex-tools :is(a,button):is(:hover,:focus-visible) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#bibtex pre {
+  margin: 0;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background: var(--card, var(--paper));
+  font: 400 clamp(12px, 1.4vw, 14px)/1.75 ui-monospace, Consolas, "Microsoft YaHei", monospace;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+#bibtex code { font: inherit; }
+@media print { #bibtex .bibtex-tools :is(a,button) { display: none; } }
