@@ -12,7 +12,7 @@ SuperMimic is work by Qiayuan Liao and colleagues at UC Berkeley, published at C
 
 Humanoid whole-body control aims to make the same robot reliably walk, run, jump, roll, and perform other movements. Human motion offers a rich collection of behavior examples, while the robot must adjust its joint commands to its actual posture, velocity, and contacts. Turning motion data into a feedback controller that runs on a real body is the common problem behind these systems.
 
-For this problem, model-free RL (MFRL), represented by SONIC, has developed into a mature approach: collect samples in large-scale simulation and train a policy with motion-tracking rewards. [[8]](#ref-8) Model-based RL (MBRL) instead learns how the body changes after an action and uses that model to optimize the policy. The dynamics of the same body can be reused to train different motions; the model can also provide local gradients of how actions affect the future. This makes MBRL attractive for training efficiency, while introducing difficulties involving model error, contact, and differentiation over long horizons.
+For this problem, model-free RL (MFRL), represented by SONIC, has developed into a mature approach: collect samples in large-scale simulation and train a policy with motion-tracking rewards. [[8]](#ref-8) Model-based RL (MBRL) instead learns how the body changes after an action and uses that model to optimize the policy. The dynamics of the same body can be reused to train different motions; the model can also provide local gradients of how actions affect the future. This makes MBRL attractive for training efficiency, while introducing difficulties involving model error, contact, and differentiation over long horizons. [[14]](#ref-14), [[16]](#ref-16)
 
 SuperMimic follows this approach, combining shared dynamics, short-horizon optimization, and long-term value estimation for large-scale humanoid control. Understanding it offers a chance to revisit why MBRL is natural, why it is difficult, and how to make it work well for this task. To borrow a joke: *Make MBRL Great Again*.
 
@@ -22,9 +22,9 @@ Figure 1 from the SuperMimic paper. A shared differentiable world model trains a
 
 # 1 Two Routes to Policy Training
 
-There are currently two main routes to training policies for humanoid whole-body motion. Model-free RL (MFRL) collects trajectories in a physics simulator and updates the policy from returns, most commonly with PPO. Model-based RL (MBRL) learns the robot's dynamics, uses that model to predict motion, and optimizes the policy by backpropagating through the dynamics. Both address the same problem: turning human motion data into a feedback controller that can execute on a real robot.
+There are currently two main routes to training policies for humanoid whole-body motion. Model-free RL (MFRL) collects trajectories in a physics simulator and updates the policy from returns, most commonly with PPO. [[12]](#ref-12) Model-based RL (MBRL) learns the robot's dynamics, uses that model to predict motion, and optimizes the policy by backpropagating through the dynamics. Both address the same problem: turning human motion data into a feedback controller that can execute on a real robot.
 
-Progress on this task has depended on motion data, physics simulation, and real-robot deployment. DeepMimic demonstrated early on how motion capture and reinforcement learning could train imitation policies. [[2]](#ref-2) H2O later addressed human-to-robot motion retargeting and feasibility filtering; ASAP used real-robot data to correct discrepancies in simulated dynamics; Hold My Beer studied coordination between upper- and lower-body objectives and control rates; and BeyondMimic further improved tracking and deployment of diverse dynamic motions. [[4]](#ref-4), [[5]](#ref-5), [[6]](#ref-6), [[7]](#ref-7) Meanwhile, GPU-parallel simulation greatly accelerated PPO training. [[3]](#ref-3) Together, these advances made large motion libraries increasingly learnable and executable on real hardware.
+Progress on this task has depended on motion data, physics simulation, and real-robot deployment. DeepMimic demonstrated early on how motion capture and reinforcement learning could train imitation policies. [[2]](#ref-2) H2O [[4]](#ref-4) later addressed human-to-robot motion retargeting and feasibility filtering; ASAP [[5]](#ref-5) used real-robot data to correct discrepancies in simulated dynamics; Hold My Beer [[6]](#ref-6) studied coordination between upper- and lower-body objectives and control rates; and BeyondMimic [[7]](#ref-7) further improved tracking and deployment of diverse dynamic motions. Meanwhile, GPU-parallel simulation greatly accelerated PPO training. [[3]](#ref-3) Together, these advances made large motion libraries increasingly learnable and executable on real hardware.
 
 SONIC marks an important turning point in this development. By scaling motion data, network capacity, and training compute together, it trains a single general-purpose tracker covering a broad range of movements. [[8]](#ref-8) This shows that MFRL, particularly PPO, can handle large-scale humanoid motion tracking and has become a highly competitive mainstream approach. That scale still carries a substantial training cost. The released SONIC model compared in SuperMimic used 128 L40 GPUs for 168 hours, or about 21,500 GPU-hours. [[1]](#ref-1) As motion libraries grow to hundreds of hours, improving the computational efficiency of policy training deserves renewed attention.
 
@@ -71,7 +71,7 @@ converges to $J$ by the law of large numbers when return is integrable; with fin
 
 ## 2.2 Policy Gradients and Advantage
 
-The next step is to turn return samples into a direction for updating parameters. Policy gradients work through trajectory probabilities: actions in high-return trajectories should become more likely, and actions in low-return trajectories less likely. Differentiating the objective using $\nabla p=p\nabla\log p$ gives
+The next step is to turn return samples into a direction for updating parameters. Policy gradients work through trajectory probabilities: actions in high-return trajectories should become more likely, and actions in low-return trajectories less likely. [[19]](#ref-19) Differentiating the objective using $\nabla p=p\nabla\log p$ gives
 
 <a id="eq-scoretrajectory"></a>
 
@@ -101,7 +101,7 @@ $$
 =b(s)\nabla_\theta\int\pi_\theta(a\,\vert\, s)\,da=0.
 $$
 
-The state value $V^\pi(s_t)$ is the mean cumulative return from the current state under the current policy. Subtracting it evaluates how much better the selected action performs than the usual continuation. Taking $b=V^\pi$ gives the advantage $A^\pi=Q^\pi-V^\pi$ and the policy gradient
+The state value $V^\pi(s_t)$ is the mean cumulative return from the current state under the current policy. Subtracting it evaluates how much better the selected action performs than the usual continuation. Taking $b=V^\pi$ gives the advantage $A^\pi=Q^\pi-V^\pi$ and the policy gradient [[20]](#ref-20)
 
 <a id="eq-pg"></a>
 
@@ -131,7 +131,7 @@ $$
 =\mathbb{E}_{a\sim\pi_{\mathrm{old}}}[\rho(\theta)A_{\mathrm{old}}(s,a)].
 $$
 
-The one-step ratio accounts for a change in action distribution at a fixed state. Continuous control must also consider which states the new policy will visit. For an infinite horizon, let $d^\pi(s)=(1-\gamma)\sum_{t\ge0}\gamma^t P(s_t=s\,\vert\,\pi)$. The performance difference identity gives
+The one-step ratio accounts for a change in action distribution at a fixed state. Continuous control must also consider which states the new policy will visit. For an infinite horizon, let $d^\pi(s)=(1-\gamma)\sum_{t\ge0}\gamma^t P(s_t=s\,\vert\,\pi)$. The performance difference identity [[21]](#ref-21) gives
 
 $$
 J(\theta)-J(\mathrm{old})
@@ -139,7 +139,7 @@ J(\theta)-J(\mathrm{old})
 [A_{\mathrm{old}}(s,a)].
 $$
 
-Approximating the updated state distribution by $d^{\pi_{\mathrm{old}}}$ yields a local surrogate. TRPO optimizes it while constraining the mean KL distance between the old and new policies:
+Approximating the updated state distribution by $d^{\pi_{\mathrm{old}}}$ yields a local surrogate. TRPO [[11]](#ref-11) optimizes it while constraining the mean KL distance between the old and new policies:
 
 $$
 \begin{aligned}
@@ -149,7 +149,7 @@ $$
 \end{aligned}\tag{2.7}
 $$
 
-Constraining the update size makes old data more useful for evaluating the new policy. PPO expresses this control through a clipped objective that is convenient for minibatch optimization:
+Constraining the update size makes old data more useful for evaluating the new policy. PPO expresses this control through a clipped objective [[12]](#ref-12) that is convenient for minibatch optimization:
 
 <a id="eq-ppoclip"></a>
 
@@ -167,7 +167,7 @@ The same trajectory batch thus supplies long-term evaluations for individual act
 
 Equation (2.6) separates the update into a direction of probability change and a return-based evaluation. Physical consequences enter through sampled return, so contact switches and termination thresholds can directly affect action probabilities. A stochastic policy also samples beyond its current mean. If a useful behavior occurs with probability $p$ per attempt, the probability of observing it at least once in $N$ independent attempts is $1-(1-p)^N$.
 
-This route also makes good use of GPU simulation: environments collect trajectories in parallel, and updates estimate a direction from many return samples. Baselines, a state-value network (critic), and advantage estimation help reduce statistical fluctuations. Long-term outcomes enter through advantage, and policy backpropagation need not pass through the entire physical process.
+This route also makes good use of GPU simulation: environments collect trajectories in parallel, and updates estimate a direction from many return samples. Baselines, a state-value network (critic), and advantage estimation help reduce statistical fluctuations. Long-term outcomes enter through advantage, and policy backpropagation need not pass through the entire physical process. [[3]](#ref-3), [[13]](#ref-13)
 
 **The discussion above gives three main properties of PPO:**
 
@@ -181,7 +181,7 @@ At the same time, each direction must still be identified through action trials 
 
 # 3 MBRL
 
-PPO repeatedly tries actions and estimates which changes accompany higher return. If we can predict how the body moves after an action and differentiate that prediction, we can calculate an improvement direction directly through the relationships among actions, states, and rewards. This is the starting point for the training efficiency of differentiable MBRL: reuse collected transition experience through a model, then let one rollout provide local directional information.
+PPO repeatedly tries actions and estimates which changes accompany higher return. If we can predict how the body moves after an action and differentiate that prediction, we can calculate an improvement direction directly through the relationships among actions, states, and rewards. This is the starting point for the training efficiency of differentiable MBRL: reuse collected transition experience through a model, then let one rollout provide local directional information. [[14]](#ref-14)
 
 ## 3.1 Dynamics Models and Policy Optimization
 
@@ -209,7 +209,7 @@ $$
 \qquad \hat r_{t+1}=r_\omega(\hat s_t,a_t).\tag{3.1}
 $$
 
-Both PPO and model-based policy optimization pursue cumulative motion return; the model objective written here computes the part within the explicit window. Policy parameters affect later states through each action. Applying the chain rule to this graph unrolled in time gives backpropagation through time, or BPTT. State predictions keep the rollout going, while local Jacobians tell the policy how to change its actions. SVG, SuperTrack, and related work use such differentiable paths. [[14]](#ref-14), [[9]](#ref-9)
+Both PPO and model-based policy optimization pursue cumulative motion return; the model objective written here computes the part within the explicit window. Policy parameters affect later states through each action. Applying the chain rule to this graph unrolled in time gives backpropagation through time, or BPTT. [[22]](#ref-22) State predictions keep the rollout going, while local Jacobians tell the policy how to change its actions. SVG, SuperTrack, and related work use such differentiable paths. [[14]](#ref-14), [[9]](#ref-9)
 
 ## 3.2 Closed-Loop BPTT
 
@@ -322,7 +322,7 @@ $$
 
 The action enters velocity before position. If the objective considers only next-step position reward, this effect has not yet reached the evaluated variable; unrolling to later positions lets the chain rule express it. Second-order position dynamics over time are assembled from first-order derivatives across multiple steps.
 
-Contact in a humanoid further changes the path of influence. In flight, internal joint forces can change body configuration and the distribution of rotation, while center-of-mass translation is determined by external forces. A joint action may have zero derivative with respect to current center-of-mass acceleration yet affect the next contact and later return through landing posture. The evaluation horizon and chosen state variables determine which part of the causal chain the current objective can see.
+Contact in a humanoid further changes the path of influence. In flight, internal joint forces can change body configuration and the distribution of rotation, while center-of-mass translation is determined by external forces. [[23]](#ref-23) A joint action may have zero derivative with respect to current center-of-mass acceleration yet affect the next contact and later return through landing posture. The evaluation horizon and chosen state variables determine which part of the causal chain the current objective can see.
 
 The two routes for bringing long-term consequences back to actions are now clear: PPO aggregates later rewards into an action's statistical value, while BPTT unrolls intermediate states and propagates through local derivatives. Differentiable models can provide finer directional information. The next question is what difficulties arise in model prediction, long-horizon propagation, and contact boundaries.
 
@@ -351,7 +351,7 @@ $$
 m^*(x)=\boxed{\color{#4C78B8}{\mathbb{E}[Y\,\vert\, x]}}.\tag{4.2}
 $$
 
-MSE thus compresses information not determined by the input into a conditional mean. If the same input hides both leftward and rightward slipping outcomes, the mean may fall between them. Treating that intermediate state as the actual future in a rollout can put the next contact and reward in the wrong place. The underlying issue is
+MSE thus compresses information not determined by the input into a conditional mean. [[24]](#ref-24) If the same input hides both leftward and rightward slipping outcomes, the mean may fall between them. Treating that intermediate state as the actual future in a rollout can put the next contact and reward in the wrong place. The underlying issue is
 
 $$
 r\!\left(\mathbb{E}[Y\,\vert\, x]\right)\ne\mathbb{E}[r(Y)\,\vert\, x].
@@ -376,7 +376,7 @@ MSE therefore corresponds to this Gaussian NLL. Other likelihoods can model cont
 
 This makes model inputs crucial. In a deterministic simulator with full state, action, and physical parameters given, the transition can be a single-valued mapping. Providing known friction, calibration offsets, and other conditions reduces the mixture of outcomes caused by hidden conditions. Once this conditional relationship is specified, the model still needs data to fit the actual transition values.
 
-Returning to the previous chapter's BPTT equations, policy updates also use $f_s$ and $f_a$. Supervised loss evaluates the distance between predicted and true values, whereas these Jacobians describe how neighboring states and actions change a prediction. The two can differ greatly. Consider
+Returning to the previous chapter's BPTT equations, policy updates also use $f_s$ and $f_a$. Supervised loss evaluates the distance between predicted and true values, whereas these Jacobians describe how neighboring states and actions change a prediction. The two can differ greatly. [[25]](#ref-25) Consider
 
 $$
 f(x)=x,\qquad \hat f_\epsilon(x)=x+\epsilon\sin(x/\epsilon^2).
@@ -405,7 +405,7 @@ $$
 +\underbrace{\|F_{\mathrm{sim}}-F_{\mathrm{real}}\|}_{\text{simulation-to-real dynamics gap}}.\tag{4.4}
 $$
 
-Supervised fitting directly addresses the first term. Parameter identification and real interaction data correct simulated dynamics, while randomized training helps a policy adapt to a family of physical conditions. ASAP, introduced earlier, addresses this second gap. For differentiable MBRL, these two approximations connect model-based optimization to real-robot deployment.
+Supervised fitting directly addresses the first term. Parameter identification and real interaction data correct simulated dynamics, while randomized training helps a policy adapt to a family of physical conditions. [[26]](#ref-26) ASAP [[5]](#ref-5), introduced earlier, addresses this second gap. For differentiable MBRL, these two approximations connect model-based optimization to real-robot deployment.
 
 ## 4.2 Long-Horizon Jacobians and Gradient Propagation
 
@@ -416,11 +416,11 @@ $$
 \le\left(\prod_{t=1}^{T-1}\|F_t\|\right)\|f_{a,0}\|.
 $$
 
-Repeated contraction along a direction makes distant signals weak by the time they reach early actions; repeated stretching also amplifies trajectory and derivative errors. In multiple dimensions, sensitive directions keep changing. Contact makes these local mappings vary rapidly with state, so long rollouts add computational cost, accumulated model error, and gradient instability together.
+Repeated contraction along a direction makes distant signals weak by the time they reach early actions; repeated stretching also amplifies trajectory and derivative errors. [[27]](#ref-27) In multiple dimensions, sensitive directions keep changing. Contact makes these local mappings vary rapidly with state, so long rollouts add computational cost, accumulated model error, and gradient instability together.
 
 Take takeoff and landing as an example. The takeoff action can have a large causal effect on eventual success. Computing a gradient must track that influence locally through velocity, posture, contact, and later feedback. If one segment strongly compresses the relevant direction, landing reward struggles to produce a stable takeoff update through dozens of local products. If contact greatly amplifies it, the update direction may become unusually sensitive to tiny changes.
 
-A short rollout eases this burden but raises a value-estimation question: how much future benefit does the current state imply after the window ends? SHAC answers it with a terminal critic:
+A short rollout eases this burden but raises a value-estimation question: how much future benefit does the current state imply after the window ends? SHAC [[15]](#ref-15) answers it with a terminal critic:
 
 <a id="eq-shortcritic"></a>
 
@@ -495,7 +495,7 @@ Take $\beta>0$ and $\theta>0$. When the benefit from increased success probabili
 
 A continuous but steep contact transition creates a different sampling difficulty. Let $R_\delta(a)=h((a-b)/\delta)$; then $R_\delta'(a)=\delta^{-1}h'((a-b)/\delta)$. As the transition region narrows, fewer samples enter it, while derivatives inside grow larger. A finite batch may repeatedly see only flat regions and only occasionally encounter large gradients that carry much of the expectation. Suh connects this distortion of typical finite-sample estimates to stiffness; AHAC adaptively adjusts the rollout horizon to reduce the burden of propagating gradients through steep contact segments. [[16]](#ref-16), [[17]](#ref-17)
 
-Long products and contact boundaries correspond to two improvements in prior work. SHAC uses terminal value to represent distant return and shorten the dynamics chain. Suh and colleagues mix pathwise and score gradients according to estimator quality, in the form $g_\alpha=\alpha g_{\mathrm{path}}+(1-\alpha)g_{\mathrm{score}}$, changing the source of gradient information. SuperMimic's short-horizon actor–critic uses the former idea.
+Long products and contact boundaries correspond to two improvements in prior work. SHAC uses terminal value to represent distant return and shorten the dynamics chain. [[15]](#ref-15) Suh and colleagues mix pathwise and score gradients according to estimator quality, in the form $g_\alpha=\alpha g_{\mathrm{path}}+(1-\alpha)g_{\mathrm{score}}$, changing the source of gradient information. [[16]](#ref-16) SuperMimic's short-horizon actor–critic uses the former idea.
 
 ## 4.4 Data Coverage and Exploration
 
@@ -508,11 +508,11 @@ $$
 =\mathbb{E}_{(s,a,s')\sim\mathcal B}\big[\ell(f_\omega(s,a),s')\big].\tag{4.10}
 $$
 
-Replay buffer $\mathcal B$ determines which transitions the model sees. If standing and normal walking are common but single-foot slips, unbalanced landings, and recovery steps are rare, those regions lack supervision. Optimizing the policy in the model then changes the next collection distribution. Through this loop, model and policy jointly shape the range of learnable behaviors.
+Replay buffer $\mathcal B$ determines which transitions the model sees. If standing and normal walking are common but single-foot slips, unbalanced landings, and recovery steps are rare, those regions lack supervision. Optimizing the policy in the model then changes the next collection distribution. Through this loop, model and policy jointly shape the range of learnable behaviors. [[28]](#ref-28)
 
 Local model-based optimization determines how the policy moves from its current behavior to something better. Local gradients describe changes near the present trajectory. A large step might restore balance, but a small action adjustment may initially raise energy cost or tracking error, making that new path hard to reach by local updates. SuperDyno still identifies discovering anti-fall stepping as difficult. [[10]](#ref-10) Model accuracy, behavior coverage, and local optimization interact here.
 
-Data collection is therefore part of model-based training. Random actions broaden the action neighborhood seen by the model; reference-state resets cover different motion phases; difficult-segment sampling increases practice in weak regions; and the critic feeds later outcomes back to the current state. SuperMimic's training components have now appeared: continually add transitions, fit a useful short-horizon model, connect long-term consequences with value, and return the policy to the simulator for evaluation and collection.
+Data collection is therefore part of model-based training. Random actions broaden the action neighborhood seen by the model; reference-state resets cover different motion phases; difficult-segment sampling increases practice in weak regions [[1]](#ref-1); and the critic feeds later outcomes back to the current state. SuperMimic's training components have now appeared: continually add transitions, fit a useful short-horizon model, connect long-term consequences with value, and return the policy to the simulator for evaluation and collection.
 
 **The discussion above gives three main properties of differentiable MBRL:**
 
@@ -534,13 +534,13 @@ $$
 a_t=\pi_\theta(o_t,g_t).
 $$
 
-The actor determines which states the next collection round visits, the model learns action consequences there, and the critic estimates the long-term return from continued control. Figure 5 connects them through this data loop. [[1]](#ref-1) (§3)
+The actor determines which states the next collection round visits, the model learns action consequences there, and the critic estimates the long-term return from continued control. Figure 5 connects them through this data loop. [[1]](#ref-1) (§3.1, Fig. 2)
 
 ![Figure](images/training_loop.png)
 
-**Figure 5.** Alternating training in SuperMimic. Model fitting unrolls logged actions, while policy improvement unrolls new actions from the current actor; both start from real simulator states in replay. Solid lines carry data and dashed lines indicate parameter updates: fitting updates $\omega$; the actor updates $\theta$ through a frozen world model and terminal value; the critic fits $\psi$ using TD($\lambda$) targets.
+**Figure 5.** Alternating training in SuperMimic. Model fitting unrolls logged actions, while policy improvement unrolls new actions from the current actor; both start from real simulator states in replay. Solid lines carry data and dashed lines indicate parameter updates: fitting updates $\omega$; the actor updates $\theta$ through a frozen world model and terminal value; the critic fits $\psi$ using TD($\lambda$) targets. [[1]](#ref-1)
 
-Each iteration first collects transitions with the current actor in the physics simulator. Execution can add noise $a_t^{\mathrm{exec}}=a_t+\epsilon_t$, and replay records the actual executed action $a_t^{\mathrm{exec}}$ and its consequences for model fitting. Imagined rollouts then start from recorded states: the current actor generates new actions in the model, receives rewards, and is optimized through the frozen model while the critic is fitted. The updated policy returns to the simulator and adds the states and actions it now encounters.
+Each iteration first collects transitions with the current actor in the physics simulator. Execution can add noise $a_t^{\mathrm{exec}}=a_t+\epsilon_t$, and replay records the actual executed action $a_t^{\mathrm{exec}}$ and its consequences for model fitting. Imagined rollouts then start from recorded states: the current actor generates new actions in the model, receives rewards, and is optimized through the frozen model while the critic is fitted. The updated policy returns to the simulator and adds the states and actions it now encounters. [[1]](#ref-1) (App. D.1)
 
 Replay also retains older experience. Given state, executed action, and physical conditions, past and current policies obey the same transition law, so old data remains useful for dynamics supervision. New data brings fitting into regions the policy is expanding into. This Dyna-style alternation puts model coverage and policy improvement in a single feedback loop. [[18]](#ref-18)
 
@@ -555,7 +555,7 @@ $$
 \hat d_t&=d_\omega(\hat s_t,g_t).\end{aligned}
 $$
 
-Here, $\xi$ is episode-level physical context, including friction, joint calibration offsets, and torso center-of-mass offsets. The same posture and action can have different consequences under different friction. Feeding known $\xi$ into the model makes these transitions conditionally learnable. Heads that can be computed analytically from state are computed directly; the others are learned.
+Here, $\xi$ is episode-level physical context, including friction, joint calibration offsets, and torso center-of-mass offsets. The same posture and action can have different consequences under different friction. Feeding known $\xi$ into the model makes these transitions conditionally learnable. Heads that can be computed analytically from state are computed directly; the others are learned. [[1]](#ref-1) (§3.2)
 
 Consider replay window $(s_0,a_0,s_1,\ldots,a_7,s_8)$. Starting at $\hat s_0=s_0$, the model predicts all subsequent states itself:
 
@@ -577,7 +577,7 @@ $$
 \end{aligned}\tag{5.1}
 $$
 
-Loss terms for analytical heads are omitted. Continuous states, rewards, and noise-free observations use regression; termination labels use binary cross-entropy. Here, $k=8$ specifies the supervised log window, while the later $H=32$ specifies how far the actor uses the model to obtain gradients. The former exposes multi-step prediction error; the latter determines the length of dynamics traversed by one policy update.
+Loss terms for analytical heads are omitted. Continuous states, rewards, and noise-free observations use regression; termination labels use binary cross-entropy. Here, $k=8$ specifies the supervised log window, while the later $H=32$ specifies how far the actor uses the model to obtain gradients. The former exposes multi-step prediction error; the latter determines the length of dynamics traversed by one policy update. [[1]](#ref-1) (§3.2, Eq. 1)
 
 Sensor noise serves another purpose: preparing the actor for disturbances in actual feedback. Its sampling process is known in the simulator, so it can be separated from dynamics fitting:
 
@@ -588,11 +588,11 @@ o_t=\bar o_t+\eta_t,\qquad
 \hat o_t=\hat{\bar o}_t+\eta_t.\tag{5.2}
 $$
 
-The model first predicts a noise-free observation, then sensor noise is sampled externally and added before the actor receives it. Physical variation thus enters transition conditioning through $\xi$, while sensor variation enters the controller through $\eta_t$. The model focuses on body transitions under given conditions, and the actor learns continuous control from noisy feedback.
+The model first predicts a noise-free observation, then sensor noise is sampled externally and added before the actor receives it. Physical variation thus enters transition conditioning through $\xi$, while sensor variation enters the controller through $\eta_t$. The model focuses on body transitions under given conditions, and the actor learns continuous control from noisy feedback. [[1]](#ref-1) (§3.3)
 
 ## 5.3 Short Rollouts and Terminal Value
 
-Even with a multi-step model, policy optimization faces products of long-horizon Jacobians. SuperMimic explicitly unrolls only a short trajectory per update and uses a terminal critic to continue future return. Rollouts start from replay states and their corresponding $\xi$, receiving predicted observations with added noise at each step. Model parameters $\omega$ stay fixed during the actor update, while state and action Jacobians remain in backpropagation.
+Even with a multi-step model, policy optimization faces products of long-horizon Jacobians. SuperMimic explicitly unrolls only a short trajectory per update and uses a terminal critic to continue future return. Rollouts start from replay states and their corresponding $\xi$, receiving predicted observations with added noise at each step. Model parameters $\omega$ stay fixed during the actor update, while state and action Jacobians remain in backpropagation. [[15]](#ref-15), [[1]](#ref-1)
 
 A short window can still cross a failure boundary. Cumulative survival weights first express the removal of rewards after termination. In simulator logs, $d_j\in\{0,1\}$, and cumulative survival weight is defined as
 
@@ -615,7 +615,7 @@ $$
 \end{aligned}\tag{5.4}
 $$
 
-The default is $H=32$ at $50$ Hz, corresponding to $0.64$ seconds. The blue term computes rewards through dynamics inside the window, while the purple term uses $V_\psi$ to predict cumulative return beyond it. The actor can therefore learn more distant consequences through terminal value while limiting explicit dynamics backpropagation to 32 steps. Survival weights account for termination risk in both terms.
+The default is $H=32$ at $50$ Hz, corresponding to $0.64$ seconds. The blue term computes rewards through dynamics inside the window, while the purple term uses $V_\psi$ to predict cumulative return beyond it. The actor can therefore learn more distant consequences through terminal value while limiting explicit dynamics backpropagation to 32 steps. Survival weights account for termination risk in both terms. [[1]](#ref-1) (§3.3, Eq. 2)
 
 ![Figure](images/short_horizon_critic.png)
 
@@ -625,7 +625,7 @@ For a takeoff action, the robot may still be airborne when the window ends. Term
 
 ## 5.4 Termination Risk and Survival Weights
 
-The previous threshold example showed that ordinary sample-wise differentiation at a hard threshold misses probability mass crossing the boundary. In SuperMimic's imagined objective, a continuous termination head changes how much future return remains available according to predicted termination probability. Define the within-window recursive return as
+The previous threshold example showed that ordinary sample-wise differentiation at a hard threshold misses probability mass crossing the boundary. In SuperMimic's imagined objective, a continuous termination head [[1]](#ref-1) changes how much future return remains available according to predicted termination probability. Define the within-window recursive return as
 
 $$
 U_H=V_\psi(\hat s_H,g_H,\xi),\qquad
@@ -649,7 +649,7 @@ The termination head provides derivatives of continuation risk, while learned dy
 
 ## 5.5 Critics and Multi-Step Returns
 
-How terminal value learns the benefit of landing and recovery depends on its training targets. SuperMimic computes multi-step returns backward from imagined transitions, combining within-window rewards with more distant value estimates. Let $V_t=V_\psi(\hat s_t,g_t,\xi)$ and $m_{t+1}=1-\hat d_{t+1}$. The paper uses the $\lambda$-return:
+How terminal value learns the benefit of landing and recovery depends on its training targets. SuperMimic computes multi-step returns [[29]](#ref-29) backward from imagined transitions, combining within-window rewards with more distant value estimates. Let $V_t=V_\psi(\hat s_t,g_t,\xi)$ and $m_{t+1}=1-\hat d_{t+1}$. The paper uses the $\lambda$-return:
 
 <a id="eq-lambdareturn"></a>
 
@@ -659,9 +659,9 @@ $$
 \quad \hat R_H=V_H.\tag{5.6}
 $$
 
-With $\lambda=0$, next-state value gives a one-step bootstrap. With $\lambda=1$, rewards accumulate to the end of the window and continue through $V_H$. Intermediate values mix targets of different lengths. The defaults are $\gamma=0.99,\lambda=0.95$.
+With $\lambda=0$, next-state value gives a one-step bootstrap. With $\lambda=1$, rewards accumulate to the end of the window and continue through $V_H$. Intermediate values mix targets of different lengths. The defaults are $\gamma=0.99,\lambda=0.95$. [[1]](#ref-1) (§3.3, Eq. 3)
 
-These multi-step returns also connect to generalized advantage estimation (GAE), commonly used in PPO. Let $\delta_t=\hat r_{t+1}+\gamma m_{t+1}V_{t+1}-V_t$. Then
+These multi-step returns also connect to generalized advantage estimation (GAE) [[13]](#ref-13), commonly used in PPO. Let $\delta_t=\hat r_{t+1}+\gamma m_{t+1}V_{t+1}-V_t$. Then
 
 $$
 \hat R_t-V_t=\delta_t+\gamma\lambda m_{t+1}(\hat R_{t+1}-V_{t+1}).
@@ -694,13 +694,13 @@ $$
 q_{\mathrm{hard}}(b)\propto\exp\left(-25\frac{G_b}{G_{\max}}\right).
 $$
 
-Resets mix $50\%$ uniform sampling, $40\%$ current difficulty, and $10\%$ historical difficulty. If a flip can take off but often fails before landing, its lower local return increases practice near that phase. The uniform component covers the full library; the historical component retains practice on previously difficult segments. Model imagination samples replay starting points and uses these actually visited simulator states for short-window optimization.
+Resets mix $50\%$ uniform sampling, $40\%$ current difficulty, and $10\%$ historical difficulty. If a flip can take off but often fails before landing, its lower local return increases practice near that phase. The uniform component covers the full library; the historical component retains practice on previously difficult segments. Model imagination samples replay starting points and uses these actually visited simulator states for short-window optimization. [[1]](#ref-1) (App. D.1)
 
-Timeline sampling expands phase coverage, while collection-time action noise expands action coverage near the same state, with default $\epsilon_t\sim\mathcal N(0,0.1^2I)$. These executed noisy actions supervise the model; the actor backpropagates through imagined trajectories from its current deterministic policy.
+Timeline sampling expands phase coverage, while collection-time action noise expands action coverage near the same state, with default $\epsilon_t\sim\mathcal N(0,0.1^2I)$. These executed noisy actions supervise the model; the actor backpropagates through imagined trajectories from its current deterministic policy. [[1]](#ref-1) (Table A.5)
 
-The data-and-model loop must also connect to inputs available on real hardware. The model and critic can use full state and $\xi$ in training, while the actor receives the last ten proprioceptive frames and the next ten reference frames. Physical randomization covers friction, joint offsets, and center-of-mass offsets; sensor noise covers joint positions and velocities, IMU angular velocity, and projected gravity. Physical variation exposes the policy to different body and contact parameters, while sensor variation prepares it for feedback disturbances. Privileged training information remains on the model and critic side.
+The data-and-model loop must also connect to inputs available on real hardware. The model and critic can use full state and $\xi$ in training, while the actor receives the last ten proprioceptive frames and the next ten reference frames. Physical randomization covers friction, joint offsets, and center-of-mass offsets; sensor noise covers joint positions and velocities, IMU angular velocity, and projected gravity. Physical variation exposes the policy to different body and contact parameters, while sensor variation prepares it for feedback disturbances. Privileged training information remains on the model and critic side. [[1]](#ref-1) (App. A, C)
 
-Policy outputs become joint setpoints $q^{\mathrm{sp}}=\alpha a+q^0$ and are executed by low-level PD control. The real-robot control path runs the actor and joint controller, while the world model and critic handle training computation. The paper uses flat-ground simulation and removes sudden root-velocity pushes during training: state jumps not recorded as inputs disrupt deterministic transition fitting. Push recovery is evaluated separately afterward.
+Policy outputs become joint setpoints $q^{\mathrm{sp}}=\alpha a+q^0$ and are executed by low-level PD control. The real-robot control path runs the actor and joint controller, while the world model and critic handle training computation. The paper uses flat-ground simulation and removes sudden root-velocity pushes during training: state jumps not recorded as inputs disrupt deterministic transition fitting. Push recovery is evaluated separately afterward. [[1]](#ref-1) (App. A)
 
 Each difficulty from the previous chapter now has a concrete treatment: replay and multi-step fitting track model error; short rollouts and the critic shorten dynamics-gradient chains; continuous survival weights express termination risk; and references, resets, and action noise change coverage. Experiments must now show whether these choices reduce training compute, whether the critic changes behavior beyond the window, and whether the same model stays useful as the motion library grows.
 
@@ -708,23 +708,23 @@ Each difficulty from the previous chapter now has a concrete treatment: replay a
 
 ## 6.1 Training Efficiency and Motion Scale
 
-On the large motion library, SuperMimic uses $264.56$ hours of public motion data and exceeds the released SONIC checkpoint's normalized return after three hours of the complete training loop on one H100. SONIC reports $611$ hours of data, $128$ L40 GPUs, and $168$ hours of training; the paper's thousand-fold GPU-hour result refers to this system comparison. After $9.8$ hours on two H100s, SuperMimic achieves zero failures over $129{,}514$ training motions evaluated under a shared termination condition. [[1]](#ref-1) (§4.1, App. F) Normalized return divides undiscounted reward sum by the maximum reward sum for the complete reference clip; early termination lowers it.
+On the large motion library, SuperMimic uses $264.56$ hours of public BONES-SEED [[30]](#ref-30) motion data and exceeds the released SONIC checkpoint's normalized return after three hours of the complete training loop on one H100. SONIC reports $611$ hours of data, $128$ L40 GPUs, and $168$ hours of training; the paper's thousand-fold GPU-hour result refers to this system comparison. After $9.8$ hours on two H100s, SuperMimic achieves zero failures over $129{,}514$ training motions evaluated under a shared termination condition. [[1]](#ref-1) (§4.1, App. E, F) Normalized return divides undiscounted reward sum by the maximum reward sum for the complete reference clip; early termination lowers it.
 
-On the same H100, model rollout throughput is more than ten times MuJoCo Warp's across the $2\mathrm{k}$–$16\mathrm{k}$ parallelism range used in practice. Inside the same learned world model, analytic updates reach PPO-WM's best training return with about $1/64$ of the imagined steps (Figure 7). As the motion library grows from $1$ hour to approximately $264$ hours, normalized eight-step state prediction error stays in the $0.007$–$0.011$ range. [[1]](#ref-1) (§4.2, Fig. 3)
+On the same H100, model rollout throughput is more than ten times MuJoCo Warp [[31]](#ref-31)'s across the $2\mathrm{k}$–$16\mathrm{k}$ parallelism range used in practice. Inside the same learned world model, analytic updates reach PPO-WM's best training return with about $1/64$ of the imagined steps (Figure 7). As the motion library grows from $1$ hour to approximately $264$ hours, normalized eight-step state prediction error stays in the $0.007$–$0.011$ range. [[1]](#ref-1) (§4.2, Figs. 3, 5)
 
 ![Figure](images/paper_efficiency.png)
 
-**Figure 7.** Figure 5 from the paper. Left: forward throughput of model and simulator on an H100. Right: walk/run/sprint training inside the model, comparing analytic updates with PPO-WM at different batch sizes.
+**Figure 7.** Figure 5 from the paper [[1]](#ref-1). Left: forward throughput of model and simulator on an H100. Right: walk/run/sprint training inside the model, comparing analytic updates with PPO-WM at different batch sizes.
 
 ## 6.2 Horizon Ablations and Push Recovery
 
-Figure 8 shows a PPO-Sim comparison and horizon ablations under matched task settings. SuperMimic reaches evaluation return $0.82$ in approximately $1.2$ hours; PPO-Sim does not reach it within an 18-hour budget. At $H=16$, the version without a critic misses the target; adding a critic matches the critic-free version at $H=32$. The default $H=32$ with a critic reaches the target fastest, while longer windows slow training. [[1]](#ref-1) (§4.3)
+Figure 8 shows a PPO-Sim comparison and horizon ablations under matched task settings. SuperMimic reaches evaluation return $0.82$ in approximately $1.2$ hours; PPO-Sim does not reach it within an 18-hour budget. At $H=16$, the version without a critic misses the target; adding a critic matches the critic-free version at $H=32$. The default $H=32$ with a critic reaches the target fastest, while longer windows slow training. [[1]](#ref-1) (§§4.1, 4.3, Fig. 4)
 
 After the policies reach similar normal tracking returns, the paper applies velocity perturbations of $0.5$–$4$ m/s to a static T-pose. The critic-trained policy stabilizes within $0.5$–$2.4$ seconds. The version without a critic keeps stumbling after a $0.5$ m/s perturbation and falls at $4$ m/s. [[1]](#ref-1) (§4.3)
 
 ![Figure](images/paper_critic.png)
 
-**Figure 8.** Figure 4 from the paper. Left: PPO-Sim on LAFAN1 with the same motions, observations, rewards, randomization, and network size. Right: critic and rollout-length ablations; crosses indicate failure to reach the target.
+**Figure 8.** Figure 4 from the paper [[1]](#ref-1). Left: PPO-Sim on LAFAN1 [[32]](#ref-32) with the same motions, observations, rewards, randomization, and network size. Right: critic and rollout-length ablations; crosses indicate failure to reach the target.
 
 ## 6.3 Real G1 Control
 
@@ -732,15 +732,15 @@ The same trained tracker performs hopping, side rolls, $90^\circ$ flips, and in-
 
 ![Figure](images/paper_hardware.png)
 
-**Figure 9.** The complete motion sequences from the paper's Figure 6: hopping, side roll, $90^\circ$ flip, and in-place $360^\circ$ flip, from top to bottom.
+**Figure 9.** The complete motion sequences from the paper's Figure 6 [[1]](#ref-1): hopping, side roll, $90^\circ$ flip, and in-place $360^\circ$ flip, from top to bottom.
 
 # 7 Reproduction
 
-This reproduction uses the third-party Uni-SuperMimic implementation to train a G1 simulation tracking policy on one H100 80GB. Its LAFAN1 library contains $40$ motions, approximately $2.45$ hours of reference data. Training uses $4096$ parallel environments for $12000$ iterations, taking approximately **4 hours 19 minutes**. After training, each reference motion is evaluated in full from frame $0$ with observation and action noise disabled. **All 40/40 motions complete**, with a mean normalized full-clip return of **0.833**.
+This reproduction uses the third-party Uni-SuperMimic [[33]](#ref-33) implementation to train a G1 simulation tracking policy on one H100 80GB. Its LAFAN1 [[32]](#ref-32), [[34]](#ref-34) library contains $40$ motions, approximately $2.45$ hours of reference data. Training uses $4096$ parallel environments for $12000$ iterations, taking approximately **4 hours 19 minutes**. After training, each reference motion is evaluated in full from frame $0$ with observation and action noise disabled. **All 40/40 motions complete**, with a mean normalized full-clip return of **0.833**.
 
 ![Figure](images/reproduction_sequences.png)
 
-**Figure 10.** MuJoCo replays of the reproduced policy. Each row contains eight frames: running, walking, falling and getting up, and punching, from top to bottom. Solid gray shows policy execution; translucent blue shows the reference.
+**Figure 10.** MuJoCo [[35]](#ref-35) replays of the reproduced policy. Each row contains eight frames: running, walking, falling and getting up, and punching, from top to bottom. Solid gray shows policy execution; translucent blue shows the reference.
 
 ![Figure](images/reproduction_curves.png)
 
@@ -750,7 +750,7 @@ This reproduction uses the third-party Uni-SuperMimic implementation to train a 
 
 SuperMimic learns action-conditioned body dynamics well and repeatedly uses it to train controllers. The world here mainly consists of posture, velocity, and contact changes of the same humanoid body on flat ground. Adding motions mainly expands the visited range of these dynamics. [[1]](#ref-1) (§6, App. E)
 
-As World Action Models (WAMs) move toward object manipulation, action consequences also vary with objects and scenes: pulling a drawer requires considering its rails; picking up a cup involves support and tipping; vision may obscure contact. We look forward to seeing how WAMs learn reusable action consequences under more complex objects, constraints, and scenes, and use those predictions to improve control.
+As World Action Models (WAMs) move toward object manipulation [[36]](#ref-36), action consequences also vary with objects and scenes: pulling a drawer requires considering its rails; picking up a cup involves support and tipping; vision may obscure contact. We look forward to seeing how WAMs learn reusable action consequences under more complex objects, constraints, and scenes, and use those predictions to improve control.
 
 # A Notation and Training Interfaces
 
@@ -781,7 +781,7 @@ As World Action Models (WAMs) move toward object manipulation, action consequenc
 | Actor gradient handling | Global norm clipped to $1.0$, then elementwise clipping to $[-0.1,0.1]$ |
 | Collection-time action noise | $\mathcal N(0,0.1^2I)$ |
 
-**Table 2.** Settings from the paper's Appendices A and D. Actor gradient clipping acts on BPTT derivatives; PPO clipping acts on the probability-ratio benefit in Equation (2.8).
+**Table 2.** Settings from the paper's Appendices A, C, and D [[1]](#ref-1). Actor gradient clipping acts on BPTT derivatives; PPO clipping acts on the probability-ratio benefit in Equation (2.8). [[12]](#ref-12)
 
 | Category | Variable | Uniform sampling range |
 |:---|:---|:---|
@@ -792,7 +792,7 @@ As World Action Models (WAMs) move toward object manipulation, action consequenc
 | | IMU angular velocity | $\pm0.2$ rad/s |
 | | Projected gravity | $\pm0.05$ per dimension |
 
-**Table 3.** Specific model conditions and actor-input perturbations. Physical context is sampled per episode; observation noise is added outside the world model.
+**Table 3.** Specific model conditions and actor-input perturbations. Physical context is sampled per episode; observation noise is added outside the world model. [[1]](#ref-1) (Tables A.1, A.3)
 
 # References
 
@@ -867,3 +867,75 @@ As World Action Models (WAMs) move toward object manipulation, action consequenc
 <a id="ref-18"></a>
 
 **[18]** Richard S. Sutton. [Dyna, an Integrated Architecture for Learning, Planning, and Reacting](https://doi.org/10.1145/122344.122377). SIGART Bulletin 2(4):160–163, 1991.
+
+<a id="ref-19"></a>
+
+**[19]** Ronald J. Williams. [Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning](https://doi.org/10.1007/BF00992696). Machine Learning 8, 1992.
+
+<a id="ref-20"></a>
+
+**[20]** Richard S. Sutton, David A. McAllester, Satinder P. Singh, Yishay Mansour. [Policy Gradient Methods for Reinforcement Learning with Function Approximation](https://proceedings.neurips.cc/paper/1999/hash/464d828b85b0bed98e80ade0a5c43b0f-Abstract.html). NeurIPS 12, 1999.
+
+<a id="ref-21"></a>
+
+**[21]** Sham Kakade, John Langford. [Approximately Optimal Approximate Reinforcement Learning](https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/KakadeLangford-icml2002.pdf). ICML, 2002.
+
+<a id="ref-22"></a>
+
+**[22]** Paul J. Werbos. [Backpropagation Through Time: What It Does and How to Do It](https://doi.org/10.1109/5.58337). Proceedings of the IEEE 78(10), 1990.
+
+<a id="ref-23"></a>
+
+**[23]** Russ Tedrake. [Underactuated Robotics: Highly-articulated Legged Robots](https://underactuated.mit.edu/humanoids.html). MIT, Ch. 5, Centroidal Dynamics.
+
+<a id="ref-24"></a>
+
+**[24]** Christopher M. Bishop. [Pattern Recognition and Machine Learning](https://www.microsoft.com/en-us/research/wp-content/uploads/2006/01/Bishop-Pattern-Recognition-and-Machine-Learning-2006.pdf). Springer, 2006, §§1.5.5, 3.1.1.
+
+<a id="ref-25"></a>
+
+**[25]** Wojciech M. Czarnecki, Simon Osindero, Max Jaderberg, Grzegorz Świrszcz, Razvan Pascanu. [Sobolev Training for Neural Networks](https://arxiv.org/abs/1706.04859). NeurIPS, 2017.
+
+<a id="ref-26"></a>
+
+**[26]** Xue Bin Peng, Marcin Andrychowicz, Wojciech Zaremba, Pieter Abbeel. [Sim-to-Real Transfer of Robotic Control with Dynamics Randomization](https://arxiv.org/abs/1710.06537). ICRA, 2018.
+
+<a id="ref-27"></a>
+
+**[27]** Razvan Pascanu, Tomas Mikolov, Yoshua Bengio. [On the Difficulty of Training Recurrent Neural Networks](https://proceedings.mlr.press/v28/pascanu13.html). ICML, 2013.
+
+<a id="ref-28"></a>
+
+**[28]** Michael Janner, Justin Fu, Marvin Zhang, Sergey Levine. [When to Trust Your Model: Model-Based Policy Optimization](https://arxiv.org/abs/1906.08253). NeurIPS, 2019.
+
+<a id="ref-29"></a>
+
+**[29]** Richard S. Sutton. [Learning to Predict by the Methods of Temporal Differences](https://doi.org/10.1007/BF00115009). Machine Learning 3, 1988.
+
+<a id="ref-30"></a>
+
+**[30]** BONES Studio. [BONES-SEED: Skeletal Everyday Embodiment Dataset](https://huggingface.co/datasets/bones-studio/seed). Dataset, 2026.
+
+<a id="ref-31"></a>
+
+**[31]** Google DeepMind and NVIDIA. [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp). GPU simulation software.
+
+<a id="ref-32"></a>
+
+**[32]** Félix G. Harvey, Mike Yurick, Derek Nowrouzezahrai, Christopher Pal. [Robust Motion In-betweening](https://doi.org/10.1145/3386569.3392480). ACM TOG 39(4), 2020. [LAFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset).
+
+<a id="ref-33"></a>
+
+**[33]** Motphys. [Uni-SuperMimic](https://github.com/Motphys/Uni-SuperMimic). Independent implementation on UniLab for the Unitree G1.
+
+<a id="ref-34"></a>
+
+**[34]** lvhaidong. [LAFAN1 Retargeting Dataset](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset). G1 motion files.
+
+<a id="ref-35"></a>
+
+**[35]** Emanuel Todorov, Tom Erez, Yuval Tassa. [MuJoCo: A Physics Engine for Model-Based Control](https://doi.org/10.1109/IROS.2012.6386109). IROS, 2012.
+
+<a id="ref-36"></a>
+
+**[36]** Seonghyeon Ye, Yunhao Ge, Kaiyuan Zheng, et al. [World Action Models are Zero-shot Policies](https://arxiv.org/abs/2602.15922). DreamZero, arXiv:2602.15922, 2026.

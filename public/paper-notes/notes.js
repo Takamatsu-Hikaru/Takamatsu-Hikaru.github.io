@@ -19,6 +19,13 @@ function syncAnchor() {
 }
 syncAnchor();
 addEventListener('hashchange', syncAnchor);
+// Return to the specific occurrence used to reach a repeated source.
+document.querySelector('.notes-article').addEventListener('click', event => {
+  const citation = event.target.closest('a.source-cite');
+  if (!citation) return;
+  const back = document.querySelector(citation.hash + ' .source-back');
+  if (back) back.href = '#' + citation.id;
+});
 function updateProgress() {
   const height = document.documentElement.scrollHeight - innerHeight;
   document.getElementById('progress').style.width = height > 0 ? Math.min(100, scrollY / height * 100) + '%' : '0%';

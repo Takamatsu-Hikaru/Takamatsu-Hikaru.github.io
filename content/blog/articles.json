@@ -1,0 +1,82 @@
+[
+  {
+    "slug": "leadership-learning-impact",
+    "citation": "Leadership",
+    "date": "2026-10-21",
+    "image": "yorushika-shayou-sun.webp",
+    "width": 2400,
+    "height": 1350,
+    "zh": {
+      "alt": "一个人向金色的太阳飞去，阳光洒在海面上。",
+      "description": "办 AI 社比赛、建设 Wiki 和入门指南的经历，以及我对 Leadership、Learning 和 Impact 的思考。"
+    },
+    "en": {
+      "alt": "A winged figure flies toward the golden sun above the sea.",
+      "description": "Running an AI club competition, building a Wiki and a getting-started guide, and thinking through leadership, learning, and impact."
+    },
+    "video": {
+      "zh": "斜阳",
+      "en": "Shayō"
+    }
+  },
+  {
+    "slug": "more-papers-now-what",
+    "citation": "MorePapers",
+    "date": "2026-10-05",
+    "image": "yorushika-shayou-orbit.webp",
+    "width": 2400,
+    "height": 1350,
+    "zh": {
+      "alt": "深蓝色的空间里，星球和碎片环绕着一道橙色的光。",
+      "description": "投稿、评审与职业回报怎样形成一个越转越快的循环；当六万篇都认真，研究、判断与生活又该怎么继续。"
+    },
+    "en": {
+      "alt": "Planets and fragments surround a streak of orange light in a deep blue sky.",
+      "description": "How submissions, peer review, and career rewards feed an accelerating cycle—and what remains when all sixty thousand papers are earnest, solid work."
+    },
+    "video": {
+      "zh": "斜阳",
+      "en": "Shayō"
+    }
+  },
+  {
+    "slug": "embodied-notes",
+    "citation": "Embodied",
+    "date": "2026-09-07",
+    "image": "yorushika-shayou-wings.webp",
+    "width": 2400,
+    "height": 1350,
+    "zh": {
+      "alt": "一个背着机械双翼的人站在晚霞映照的水面上。",
+      "description": "一些关于 VLA/WAM、coding agent 构建环境、具身 Harness、物理与语义 grounding 的阶段性想法。"
+    },
+    "en": {
+      "alt": "A figure with mechanical wings stands on the water at dusk.",
+      "description": "Working notes on VLA/WAM, coding agents as world builders, embodied harnesses, task-relevant physics, and semantic grounding."
+    },
+    "video": {
+      "zh": "斜阳",
+      "en": "Shayō"
+    }
+  },
+  {
+    "slug": "research-checkpoint",
+    "citation": "FreshmanYear",
+    "date": "2026-09-01",
+    "image": "yorushika-akane.webp",
+    "width": 2400,
+    "height": 1350,
+    "zh": {
+      "alt": "一个人在橙红色的晚霞下跃过一道光。",
+      "description": "暑假一直在忙，一直想写这样的一个总结，见到很大的世界，思绪很多，所以写给自己，作为我 world model 的一个 checkpoint。"
+    },
+    "en": {
+      "alt": "A figure leaps over a flash of light under a red sunset.",
+      "description": "I have been busy all summer and have long wanted to write a review like this. I have seen a much larger world and had many thoughts, so I am writing this for myself as a checkpoint of my world model."
+    },
+    "video": {
+      "zh": "茜",
+      "en": "Akane"
+    }
+  }
+]
