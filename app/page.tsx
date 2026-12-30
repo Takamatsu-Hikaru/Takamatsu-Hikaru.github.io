@@ -71,14 +71,6 @@ function useSiteLanguage() {
 
 const research = [
   {
-    title: "Let It Go",
-    credit: { en: "First author ICML 2026 Workshop on Agent Generalization", zh: "第一作者 ICML 2026 Workshop on Agent Generalization" },
-  },
-  {
-    title: "CrossMAS",
-    credit: { en: "A Deep Dive into Multi-Agent Collaboration Across Distributed Environments", zh: "分布式环境中的多智能体协作" },
-  },
-  {
     title: "Spec2Repo",
     url: "https://openenvision.org/Spec2Repo/",
     credit: { en: "Co-author Benchmarking Repository Construction against Behavioral Specifications", zh: "共同作者 基于行为规范评测代码仓库构建能力" },
