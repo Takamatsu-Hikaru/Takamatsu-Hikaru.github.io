@@ -66,7 +66,7 @@ Math trains us to solve problems. Does regret need solving? Is there even a glob
 
 I took Introduction to Art this semester. I have a little trouble with the idea that art is a snorkel for those of us in science and engineering, or a way to feel human in an age that turns people into objects. Somehow that feels too shallow. Art is art. Of course it can comfort us. I just don’t think it has to earn its worth by serving some other field or putting it down. Do we in STEM really need art to cast ourselves as delicate souls in need of tending? Why give art so little room? There’s value in understanding a model architecture. There’s also value in understanding a feeling you can barely put into words. Mathematics helps us know the world, and so does art. The parts of the world they illuminate don’t quite coincide.
 
-What stayed with me from Introduction to Art was the moment I learned about liminal spaces and finally recognized a feeling I’d had before but never been able to name. An empty classroom after school. An amusement park I went to as a child. A corridor at dusk. These places are still familiar, but the people and things that once gave them meaning have gone. **You can go back, but there’s nobody there. Everyone’s moved on.**
+The two lessons from Introduction to Art that stayed with me most were the ones on liminal spaces and regret. I could finally recognize a feeling I’d had before but never been able to name. An empty classroom after school. An amusement park I went to as a child. A corridor at dusk. These places are still familiar, but the people and things that once gave them meaning have gone. **You can go back, but there’s nobody there. Everyone’s moved on.**
 
 From a threshold in space to a threshold in time.
 
