@@ -63,7 +63,8 @@ for (const post of journal) {
     const dateLabel = date.replaceAll("-", ".");
     const top = zh ? "回到顶部" : "Back to top";
     const contents = zh ? "目录" : "Contents";
-    const song = escape(post.video[lang]);
+    const name = escape(post.video[lang]);
+    const song = post.video.url ? `<a href="${escape(post.video.url)}">${name}</a>` : name;
     const credit = zh ? '封面取自 Yorushika《' + song + '》MV。' : 'Still from Yorushika’s “' + song + '” music video.';
     const html = `<!doctype html>
 <html lang="${zh ? "zh-CN" : "en"}" data-preference="theme">
