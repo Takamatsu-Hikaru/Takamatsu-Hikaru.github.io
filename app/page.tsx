@@ -146,7 +146,7 @@ const blogPosts = [
     zh: {
       href: "/blog/year-end-2026.html",
       title: "年终总结：天地如此浩瀚 如何自洽其中",
-      summary: "从人生不必追求全局最优，到殊途而各有其乐；从不必成为 somebody，到认真地做事情；从技术浪潮中的虚无感，到依然愿意保留自己的爱、兴趣与温柔。",
+      summary: "人生不必追求全局最优，殊途而各有其乐；不必成为 somebody，认真地做事情；技术浪潮带来虚无感，依然愿意保留自己的爱、兴趣与温柔。",
     },
     en: {
       href: "/blog/year-end-2026-en.html",
