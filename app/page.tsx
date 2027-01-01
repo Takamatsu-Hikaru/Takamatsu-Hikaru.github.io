@@ -141,6 +141,20 @@ const covers = new Map(articles.map(post => [post.slug, "/blog/" + post.image]))
 
 const blogPosts = [
   {
+    slug: "year-end-2026",
+    date: "2027.01.01",
+    zh: {
+      href: "/blog/year-end-2026.html",
+      title: "年终总结 天地如此浩瀚 如何自洽",
+      summary: "从人生不必追求全局最优，到殊途而各有其乐；从不必成为 somebody，到认真地做事情；从技术浪潮中的虚无感，到依然愿意保留自己的爱、兴趣与温柔。",
+    },
+    en: {
+      href: "/blog/year-end-2026-en.html",
+      title: "Looking Back on 2026: How Do I Make Peace with Myself in a World So Vast?",
+      summary: "On finding joy in different paths, doing good work without needing to be somebody, and holding on to what we love as technology upends our sense of purpose.",
+    },
+  },
+  {
     slug: "leadership-learning-impact",
     date: "2026.10.21",
     zh: {

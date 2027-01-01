@@ -1,1 +1,9 @@
 .mv-still { display: block; width: 100%; height: auto; object-fit: cover; border-radius: 6px; }
+/* Frame the 1740px-wide MV still inside the supplied 2220px screenshot. */
+.opening .mv-still[data-scene="year-end-2026"] { aspect-ratio: 1740 / 980; }
+/* Keep the three space-separated phrases together on small screens. */
+.opening:has([data-scene="year-end-2026"]) .phrase,
+[data-scene="year-end-2026"] + .essay-copy .essay-clause {
+  word-break: keep-all;
+  word-spacing: .15em;
+}
